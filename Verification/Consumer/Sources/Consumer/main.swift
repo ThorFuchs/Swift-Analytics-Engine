@@ -9,12 +9,27 @@ func emit(_ result: CalculationResult) throws {
 }
 
 if CommandLine.arguments.contains("--fixtures") {
-    let snapshot: [InputReference: CalculationCell] = [
-        .init(ref: "rates@1", column: "currentBP", row: "A"): .init(decimal: "7500", unit: "bp"),
-        .init(ref: "rates@1", column: "previousBP", row: "A"): .init(decimal: "5000", unit: "bp")
-    ]
+    // Only the verification executable loads fixture data. The library sees
+    // immutable columns and never receives a path or a data provider.
+    struct Table: Decodable {
+        let columns: [String: String]
+        let rows: [[String: String?]]
+    }
+    let data = try Data(contentsOf: URL(fileURLWithPath: "Reference/fixtures/data.json"))
+    let tables = try JSONDecoder().decode([String: Table].self, from: data)
+    var columns: [String: [String: CalculationSnapshot.Column]] = [:]
+    for (ref, table) in tables {
+        for (name, unit) in table.columns {
+            let rows = try table.rows.map { row in
+                guard let id = row["id"] ?? nil else { throw CalculationError.invalidReference }
+                return CalculationSnapshot.Row(id, decimal: row[name] ?? nil)
+            }
+            columns[ref, default: [:]][name] = .init(unit: unit, rows: rows)
+        }
+    }
+    let snapshot = CalculationSnapshot(columns: columns)
     while let line = readLine() {
-        try emit(CalculationRequest.evaluate(line.utf8, cells: snapshot))
+        try emit(CalculationRequest.evaluate(line.utf8, snapshot: snapshot))
     }
 } else {
     let bytes = Data(#"{"version":1,"expr":{"op":"add","args":[{"decimal":"0.1"},{"decimal":"0.2"}]}}"#.utf8)
