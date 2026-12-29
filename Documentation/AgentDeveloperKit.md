@@ -107,20 +107,44 @@ Numbering follows [examples](../Reference/fixtures/examples.json) then
 [tests](../Reference/fixtures/tests.json), starting at 1. All 33 requests
 run through the external Swift consumer. There are no deferred operations.
 
-Run from the root with Python 3.10+ and the separate Draft 2020-12 validator.
+Run from the repository root with Swift tools 6.2 or newer in Swift 6 mode,
+Node 22+ and Python 3.10+ with `jsonschema==4.25.1`. The checks use local
+files only. Use an existing Python environment or an offline installation
+in `.build/schema-check`. If needed, set `WHEELHOUSE` to a local directory
+with the validator and its dependency wheels and run this setup once.
 
 ```sh
-python3 -m pip install --target .build/schema-check jsonschema==4.25.1
+python3 -m pip install --no-index --find-links "$WHEELHOUSE" --target .build/schema-check jsonschema==4.25.1
+```
+
+Run the following checks on each platform.
+
+```sh
+swift test
+swift test -c release
+node Reference/test.mjs
+swift run --package-path Verification/Consumer Consumer
+node Verification/compare.mjs
 PYTHONPATH=.build/schema-check python3 Verification/check_results.py
 ```
 
-This checks schema validity, every stored expected field, all Swift
-response envelopes and the original lineage assertions in cases 1 and 3.
-`node Reference/test.mjs` independently checks the unchanged Node oracle.
+The [qualification record](Qualification-v1.md) covers the platform results,
+boundary audit and migration rules. The schema check validates the recorded
+request verdicts, the Swift result envelopes and the expected fields. It
+also verifies lineage in cases 1 and 3 and tests five additional raw requests.
 
-`node Verification/compare.mjs` compares the complete Swift and oracle
-responses for the 33 cases plus 562 additional deterministic trees. For
-cases 26–29, 30, 32 and 33, Swift preflight rejects the request before
-execution and reports zero nodes. The oracle visits 1, 2, 20 and 2 nodes
-respectively. The comparison pins these counts explicitly and requires
-every other field to match. No fixture or schema is regenerated.
+`Verification/compare.mjs` feeds the same 33 cases and 562 deterministic
+additional trees to the external consumer in debug and release. It compares
+both responses and checks them against the independent Node oracle.
+The only exceptions are the following preflight node counts.
+
+| Case | Failure | Swift nodes | Oracle nodes |
+| --- | --- | ---: | ---: |
+| 26–29 | Arity, operation name, decimal type or extra expression key | 0 | 1 each |
+| 30, 33 | Empty or oversized vector | 0 | 2 each |
+| 32 | Tree too deep | 0 | 20 |
+
+The oracle enters nodes as it discovers malformed expressions. Swift rejects
+them before execution. Case 31 fails at the envelope in both implementations.
+Both counts are asserted independently and all remaining fields must match.
+No fixture or schema is regenerated.
