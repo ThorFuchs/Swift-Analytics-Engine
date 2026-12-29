@@ -12,7 +12,7 @@ public struct InputReference: Sendable, Hashable {
     }
 }
 
-public enum CalculationOperation: String, Sendable, Hashable, CaseIterable {
+public enum CalculationOperation: String, Sendable, Hashable, CaseIterable, Encodable {
     case add, subtract, multiply, divide, sum, mean, weightedMean, deltaPP, npv
 
     var arity: Int {
@@ -53,30 +53,34 @@ public struct CalculationRequest: Sendable, Equatable {
         self.halfEvenScale = halfEvenScale
     }
 
+    static func validateDecimal(_ text: String) throws(RequestError) {
+        guard text.utf8.prefix(41).count <= 40,
+              text.wholeMatch(of: /-?(0|[1-9][0-9]{0,23})([.][0-9]{1,14})?/) != nil
+        else { throw RequestError.invalidDecimal }
+    }
+
     /// Structural checks only. Types, units and input access need a resolver at execution.
     public func requirements() throws -> CalculationRequirements {
+        try checkedRequirements()
+    }
+
+    func checkedRequirements() throws(RequestError) -> CalculationRequirements {
         if let scale = halfEvenScale, !(0...12).contains(scale) {
             throw RequestError.roundingPolicy
         }
         var result = CalculationRequirements()
 
-        func validateDecimal(_ text: String) throws {
-            guard text.utf8.prefix(41).count <= 40,
-                  text.wholeMatch(of: /-?(0|[1-9][0-9]{0,23})([.][0-9]{1,14})?/) != nil
-            else { throw RequestError.invalidDecimal }
-        }
-
-        func visit(_ node: CalculationExpression, depth: Int) throws {
+        func visit(_ node: CalculationExpression, depth: Int) throws(RequestError) {
             guard depth <= 10, result.nodes < 64 else { throw RequestError.treeBudget }
             result.nodes += 1
             switch node {
             case .decimal(let value):
-                try validateDecimal(value)
+                try Self.validateDecimal(value)
             case .vector(let values):
                 guard (1...64).contains(values.count) else { throw RequestError.vectorSize }
                 result.literalCells += values.count
                 guard result.literalCells <= 128 else { throw RequestError.cellBudget }
-                for value in values { try validateDecimal(value) }
+                for value in values { try Self.validateDecimal(value) }
             case .reference(let input):
                 for name in [input.ref, input.column, input.row].compactMap({ $0 }) {
                     guard name.utf8.prefix(49).count <= 48,

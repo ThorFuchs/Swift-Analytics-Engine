@@ -1,28 +1,58 @@
 # Swift Calculation
 
-A bounded expression tree for decimal calculations in Swift. The first package exposes a typed request and a preflight check. The arithmetic examples run in an independent offline reference. Native evaluation and wire decoding are upcoming work.
+`Calculation` checks bounded v1 requests and evaluates decimal literals, named
+single cells, addition, subtraction, multiplication and division. It has no
+package dependencies and performs no I/O. The caller supplies immutable cells.
 
-## Inspect a request
+## Evaluate original JSON bytes
 
 ```swift
 import Calculation
 
-let request = CalculationRequest(.call(.add, [.decimal("0.1"), .decimal("0.2")]))
-let plan = try request.requirements()
-// plan.nodes == 3, plan.operations == [.add]
+let bytes = #"{"version":1,"expr":{"op":"add","args":[{"decimal":"0.1"},{"decimal":"0.2"}]}}"#.utf8
+let request = try CalculationRequest.decode(bytes)
+let plan = try request.requirements() // 3 nodes, [.add], no references
+let result = request.evaluate()
 ```
 
-The corresponding [JSON request](Schema/calc-v1.schema.json) is
+Run `swift run --package-path Verification/Consumer Consumer` to build this
+[standalone consumer](Verification/Consumer/Sources/Consumer/main.swift) and
+print the [v1 result](Schema/result-v1.schema.json).
 
 ```json
-{"version":1,"expr":{"op":"add","args":[{"decimal":"0.1"},{"decimal":"0.2"}]}}
+{"cells":0,"inputs":[],"nodes":3,"ok":true,"operations":["add"],"precision":"exact","unit":"1","value":"0.3"}
 ```
 
-The reference returns `"0.3"` with `precision: exact`. A value keeps its decimal spelling through transport. Identifiers select a named column or cell. No expression text, URLs, paths or executable code are accepted as input selectors.
+For a single step, `CalculationRequest.evaluate(bytes, cells: snapshot)` returns
+an encodable `CalculationResult` including typed intake failures. For a typed
+request the existing preflight works unchanged.
 
-## Run locally
+```swift
+let price = InputReference(ref: "orders@3", column: "price", row: "A")
+let total = CalculationRequest(.call(.multiply, [.reference(price), .decimal("2")]),
+                               halfEvenScale: 2)
+let needs = try total.requirements() // references == [price]
+let answer = total.evaluate(cells: [price: CalculationCell(decimal: "10.10", unit: "EUR")])
+// 20.20 EUR, exact
+```
 
-- Swift 6.2 in Swift 6 mode, macOS 15+, iOS 18+ or Linux. Run `swift test` and `swift test -c release`.
-- Node.js 22+ for `node Reference/test.mjs`. The 33 synthetic cases and two lineage checks need no external packages. Node is only used for verification.
+Only the final display can round. For example, 1/3 requires an explicit
+`halfEven` rule, while (1/3) × 3 is exactly 1 without a rule.
 
-See the [contract](Documentation/AgentDeveloperKit.md), [result schema](Schema/result-v1.schema.json) and [first implementation brief](Documentation/Session-01.md). This is an unversioned development snapshot.
+## Verify locally
+
+Swift tools 6.2 in Swift 6 mode, macOS 15+, iOS 18+ or Linux.
+The independent oracle needs Node.js 22+.
+
+```sh
+swift test
+swift test -c release
+node Reference/test.mjs
+swift run --package-path Verification/Consumer Consumer
+node Verification/compare.mjs
+```
+
+See the [contract and corpus split](Documentation/AgentDeveloperKit.md),
+[request schema](Schema/calc-v1.schema.json) and
+[arithmetic probe](Documentation/ScalarBackend.md). This is an unversioned
+development snapshot.
