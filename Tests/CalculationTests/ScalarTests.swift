@@ -128,6 +128,18 @@ private func product(_ factors: [Expr]) -> Expr {
         if digits > 128 { #expect(try failure(expr).error == .outputLimit) }
         else { #expect(try value(expr).value == "1" + String(repeating: "0", count: digits - 1)) }
     }
+    for length in 129...131 {
+        // With a sign, point and one decimal place the integral part has length - 3 digits.
+        let factor = Expr.decimal("1" + String(repeating: "0", count: 23))
+        let last = Expr.decimal("-1" + String(repeating: "0", count: length - 4 - 5 * 23))
+        let expr = product(Array(repeating: factor, count: 5) + [last])
+        if length > 130 {
+            #expect(throws: CalculationError.outputLimit) { try value(expr, scale: 1) }
+        } else {
+            let result = try value(expr, scale: 1)
+            #expect(result.value.count == length && result.value.hasPrefix("-1") && result.value.hasSuffix(".0"))
+        }
+    }
     for scale in 95...97 {
         let factor = Expr.decimal("0.00000000000001")
         let last = Expr.decimal("0." + String(repeating: "0", count: scale - 85) + "1")
