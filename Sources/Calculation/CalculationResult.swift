@@ -3,6 +3,8 @@ public enum CalculationError: String, Error, Sendable, Encodable {
     case byteLimit, nestingLimit, duplicateKey, invalidRequest, unsupportedVersion
     case invalidDecimal, invalidReference, vectorSize, arity, treeBudget, cellBudget, roundingPolicy
     case unknownOperation, unsupportedOperation, expectedScalar
+    case expectedVector, lengthMismatch, invalidWeights, alignment
+    case expectedBasisPoints, invalidRate, cashPeriods
     case inputDenied, missingValue, invalidUnit, unitMismatch
     case divisionByZero, roundingRequired, numericLimit, outputLimit
 

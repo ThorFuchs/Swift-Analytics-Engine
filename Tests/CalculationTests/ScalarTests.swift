@@ -101,15 +101,16 @@ private func ratio(_ a: String, _ b: String) -> Expr { .call(.divide, [.decimal(
     let full = Expr.vector(Array(repeating: "0", count: 64))
     for total in 127...129 {
         let rest = Expr.vector(Array(repeating: "1", count: total - 66))
-        let pair = Expr.call(.weightedMean, [full, rest])
+        let pair = Expr.call(.add, [.call(.sum, [full]), .call(.sum, [rest])])
         let combined = Expr.call(.add, [pair, repeats])
-        #expect(try failure(combined, cells: snapshot).error == (total > 128 ? .cellBudget : .unsupportedOperation))
-        let literals = Expr.call(.add, [pair, .vector(["1", "2"])])
-        #expect(try failure(literals).error == (total > 128 ? .cellBudget : .unsupportedOperation))
-    }
-    for op in [CalculationOperation.sum, .mean, .weightedMean, .deltaPP, .npv] {
-        let args: [Expr] = op == .sum || op == .mean ? [full] : [full, full]
-        #expect(try failure(.call(op, args)).error == .unsupportedOperation)
+        let literals = Expr.call(.add, [pair, .call(.sum, [.vector(["1", "2"])])])
+        if total > 128 {
+            #expect(try failure(combined, cells: snapshot).error == .cellBudget)
+            #expect(try failure(literals).error == .cellBudget)
+        } else {
+            #expect(try value(combined, cells: snapshot).cells == total)
+            #expect(try value(literals).cells == total)
+        }
     }
     #expect(try failure(full).error == .expectedScalar)
 }
