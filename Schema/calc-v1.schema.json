@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Calculation request v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "expr": {
+      "$ref": "#/$defs/expr"
+    },
+    "round": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "mode": {
+          "const": "halfEven"
+        }
+      },
+      "required": [
+        "scale",
+        "mode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "expr"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "decimal": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^-?(0|[1-9][0-9]{0,23})([.][0-9]{1,14})?$"
+    },
+    "expr": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "decimal": {
+              "$ref": "#/$defs/decimal"
+            }
+          },
+          "required": [
+            "decimal"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "vector": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/decimal"
+              },
+              "minItems": 1,
+              "maxItems": 64
+            }
+          },
+          "required": [
+            "vector"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._@-]{0,47}$"
+            },
+            "column": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._@-]{0,47}$"
+            },
+            "row": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._@-]{0,47}$"
+            }
+          },
+          "required": [
+            "ref",
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "enum": [
+                "sum",
+                "mean"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "enum": [
+                "add",
+                "subtract",
+                "multiply",
+                "divide",
+                "weightedMean",
+                "deltaPP",
+                "npv"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,655 @@
+[
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "sum",
+        "args": [
+          {
+            "vector": [
+              "0.01",
+              "0.02",
+              "0.03"
+            ]
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "0.06",
+      "unit": "1",
+      "precision": "exact"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "divide",
+        "args": [
+          {
+            "decimal": "1"
+          },
+          {
+            "decimal": "0"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "divisionByZero"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "divide",
+        "args": [
+          {
+            "decimal": "1"
+          },
+          {
+            "decimal": "8"
+          }
+        ]
+      },
+      "round": {
+        "scale": 2,
+        "mode": "halfEven"
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "0.12",
+      "unit": "1",
+      "precision": "rounded"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "divide",
+        "args": [
+          {
+            "decimal": "-3"
+          },
+          {
+            "decimal": "8"
+          }
+        ]
+      },
+      "round": {
+        "scale": 2,
+        "mode": "halfEven"
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "-0.38",
+      "unit": "1",
+      "precision": "rounded"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "multiply",
+        "args": [
+          {
+            "op": "divide",
+            "args": [
+              {
+                "decimal": "1"
+              },
+              {
+                "decimal": "3"
+              }
+            ]
+          },
+          {
+            "decimal": "3"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "1",
+      "unit": "1",
+      "precision": "exact"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "weightedMean",
+        "args": [
+          {
+            "vector": [
+              "3",
+              "4"
+            ]
+          },
+          {
+            "vector": [
+              "0",
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "invalidWeights"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "weightedMean",
+        "args": [
+          {
+            "vector": [
+              "3",
+              "4"
+            ]
+          },
+          {
+            "vector": [
+              "1"
+            ]
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "lengthMismatch"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "npv",
+        "args": [
+          {
+            "decimal": "-1"
+          },
+          {
+            "ref": "cash@1",
+            "column": "flow"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "invalidRate"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "sum",
+        "args": [
+          {
+            "ref": "cash@1",
+            "column": "flow"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "15.5",
+      "unit": "EUR",
+      "precision": "exact"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "npv",
+        "args": [
+          {
+            "decimal": "0.1"
+          },
+          {
+            "ref": "orders@3",
+            "column": "price"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "cashPeriods"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "ref": "rates@2",
+        "column": "currentBP",
+        "row": "A"
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "inputDenied"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "divide",
+        "args": [
+          {
+            "decimal": "0.05"
+          },
+          {
+            "decimal": "0.1"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "0.5",
+      "unit": "1",
+      "precision": "exact"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "sum",
+        "args": [
+          {
+            "ref": "rates@1",
+            "column": "missing"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "inputDenied"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "mean",
+        "args": [
+          {
+            "vector": [
+              "1",
+              "-1"
+            ]
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "0",
+      "unit": "1",
+      "precision": "exact"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "weightedMean",
+        "args": [
+          {
+            "vector": [
+              "0",
+              "1"
+            ]
+          },
+          {
+            "vector": [
+              "1",
+              "-1"
+            ]
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "invalidWeights"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "decimal": "2"
+          },
+          {
+            "decimal": "1"
+          },
+          {
+            "decimal": "3"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "arity"
+    },
+    "schemaValid": false
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "execute",
+        "args": [
+          {
+            "decimal": "0"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "unknownOperation"
+    },
+    "schemaValid": false
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "decimal": 0.1
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "invalidDecimal"
+    },
+    "schemaValid": false
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "decimal": "0.1",
+        "extra": ""
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "invalidRequest"
+    },
+    "schemaValid": false
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "sum",
+        "args": [
+          {
+            "vector": []
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "vectorSize"
+    },
+    "schemaValid": false
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "deltaPP",
+        "args": [
+          {
+            "ref": "rates@1",
+            "column": "currentBP",
+            "row": "A"
+          },
+          {
+            "ref": "rates@1",
+            "column": "previousBP",
+            "row": "A"
+          }
+        ]
+      },
+      "extra": "allow"
+    },
+    "expect": {
+      "ok": false,
+      "error": "invalidRequest"
+    },
+    "schemaValid": false
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "decimal": "1"
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "decimal": "1"
+              },
+              {
+                "op": "add",
+                "args": [
+                  {
+                    "decimal": "1"
+                  },
+                  {
+                    "op": "add",
+                    "args": [
+                      {
+                        "decimal": "1"
+                      },
+                      {
+                        "op": "add",
+                        "args": [
+                          {
+                            "decimal": "1"
+                          },
+                          {
+                            "op": "add",
+                            "args": [
+                              {
+                                "decimal": "1"
+                              },
+                              {
+                                "op": "add",
+                                "args": [
+                                  {
+                                    "decimal": "1"
+                                  },
+                                  {
+                                    "op": "add",
+                                    "args": [
+                                      {
+                                        "decimal": "1"
+                                      },
+                                      {
+                                        "op": "add",
+                                        "args": [
+                                          {
+                                            "decimal": "1"
+                                          },
+                                          {
+                                            "op": "add",
+                                            "args": [
+                                              {
+                                                "decimal": "1"
+                                              },
+                                              {
+                                                "op": "add",
+                                                "args": [
+                                                  {
+                                                    "decimal": "1"
+                                                  },
+                                                  {
+                                                    "decimal": "0"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "treeBudget"
+    },
+    "schemaValid": true
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "sum",
+        "args": [
+          {
+            "vector": [
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1",
+              "1"
+            ]
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "vectorSize"
+    },
+    "schemaValid": false
+  }
+]

@@ -1,0 +1,272 @@
+[
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "deltaPP",
+        "args": [
+          {
+            "ref": "rates@1",
+            "column": "currentBP",
+            "row": "A"
+          },
+          {
+            "ref": "rates@1",
+            "column": "previousBP",
+            "row": "A"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "25",
+      "unit": "pp",
+      "precision": "exact"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "multiply",
+        "args": [
+          {
+            "op": "divide",
+            "args": [
+              {
+                "op": "subtract",
+                "args": [
+                  {
+                    "ref": "rates@1",
+                    "column": "currentBP",
+                    "row": "A"
+                  },
+                  {
+                    "ref": "rates@1",
+                    "column": "previousBP",
+                    "row": "A"
+                  }
+                ]
+              },
+              {
+                "ref": "rates@1",
+                "column": "previousBP",
+                "row": "A"
+              }
+            ]
+          },
+          {
+            "decimal": "100"
+          }
+        ]
+      },
+      "round": {
+        "scale": 2,
+        "mode": "halfEven"
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "50.00",
+      "unit": "1",
+      "precision": "exact"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "weightedMean",
+        "args": [
+          {
+            "ref": "orders@3",
+            "column": "price"
+          },
+          {
+            "ref": "orders@3",
+            "column": "weight"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "11.4",
+      "unit": "EUR",
+      "precision": "exact"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "npv",
+        "args": [
+          {
+            "decimal": "0.1"
+          },
+          {
+            "ref": "cash@1",
+            "column": "flow"
+          }
+        ]
+      },
+      "round": {
+        "scale": 2,
+        "mode": "halfEven"
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "0.00",
+      "unit": "EUR",
+      "precision": "exact"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "decimal": "9223372036854775808"
+          },
+          {
+            "decimal": "1"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "9223372036854775809",
+      "unit": "1",
+      "precision": "exact"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "decimal": "0.1"
+          },
+          {
+            "decimal": "0.2"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "0.3",
+      "unit": "1",
+      "precision": "exact"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "divide",
+        "args": [
+          {
+            "decimal": "1"
+          },
+          {
+            "decimal": "3"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "roundingRequired"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "mean",
+        "args": [
+          {
+            "vector": [
+              "1",
+              "2",
+              "4"
+            ]
+          }
+        ]
+      },
+      "round": {
+        "scale": 2,
+        "mode": "halfEven"
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "2.33",
+      "unit": "1",
+      "precision": "rounded"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "deltaPP",
+        "args": [
+          {
+            "ref": "rates@1",
+            "column": "currentBP",
+            "row": "B"
+          },
+          {
+            "ref": "rates@1",
+            "column": "previousBP",
+            "row": "B"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "value": "0",
+      "unit": "pp",
+      "precision": "exact"
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "op": "mean",
+            "args": [
+              {
+                "ref": "orders@3",
+                "column": "price"
+              }
+            ]
+          },
+          {
+            "ref": "rates@1",
+            "column": "currentBP",
+            "row": "A"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": false,
+      "error": "unitMismatch"
+    }
+  }
+]

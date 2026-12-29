@@ -1,0 +1,57 @@
+{
+  "orders@3": {
+    "columns": {
+      "price": "EUR",
+      "weight": "1"
+    },
+    "rows": [
+      {
+        "id": "A",
+        "price": "10.10",
+        "weight": "3"
+      },
+      {
+        "id": "B",
+        "price": "15.30",
+        "weight": "1"
+      }
+    ]
+  },
+  "cash@1": {
+    "columns": {
+      "flow": "EUR"
+    },
+    "rows": [
+      {
+        "id": "t0",
+        "flow": "-100"
+      },
+      {
+        "id": "t1",
+        "flow": "55"
+      },
+      {
+        "id": "t2",
+        "flow": "60.50"
+      }
+    ]
+  },
+  "rates@1": {
+    "columns": {
+      "currentBP": "bp",
+      "previousBP": "bp"
+    },
+    "rows": [
+      {
+        "id": "A",
+        "currentBP": "7500",
+        "previousBP": "5000"
+      },
+      {
+        "id": "B",
+        "currentBP": "4800",
+        "previousBP": "4800"
+      }
+    ]
+  }
+}
