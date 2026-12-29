@@ -76,25 +76,37 @@ for (const value of ['0.1', '0.23456789012345', '999999999999999999999999.999999
   })
 }
 
-const run = spawnSync('swift', ['run', '--package-path', 'Verification/Consumer', 'Consumer', '--fixtures'], {
-  cwd: new URL('../', import.meta.url),
-  input: requests.map(t => JSON.stringify(t)).join('\n') + '\n',
-  encoding: 'utf8'
-})
-assert.equal(run.status, 0, run.stderr)
-const results = run.stdout.trim().split('\n').map(s => JSON.parse(s))
-assert.equal(results.length, requests.length)
-// Swift rejects malformed trees before execution. Pin each differing oracle
-// count, and require every remaining field (including cells) to match.
+assert.equal(corpus.length, 33)
+assert.equal(requests.length - corpus.length, 562)
+const input = requests.map(t => JSON.stringify(t)).join('\n') + '\n'
+
+function consume(configuration) {
+  const args = ['run', '--package-path', 'Verification/Consumer', '-c', configuration, 'Consumer', '--fixtures']
+  const run = spawnSync('swift', args, { cwd: new URL('../', import.meta.url), input, encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+  const results = run.stdout.trim().split('\n').map(s => JSON.parse(s))
+  assert.equal(results.length, requests.length)
+  return results
+}
+
+const debug = consume('debug')
+const release = consume('release')
+// Only the visited-node count differs when the oracle walks a malformed
+// expression that Swift rejects at preflight. Compare both counts explicitly.
 const preflightNodes = new Map([[26, 1], [27, 1], [28, 1], [29, 1], [30, 2], [32, 20], [33, 2]])
 requests.forEach((request, i) => {
   const expected = evaluate(request, data)
+  const label = `Case ${i + 1} · ${JSON.stringify(request)}`
+  assert.deepEqual(release[i], debug[i], label)
   if (preflightNodes.has(i + 1)) {
-    assert.equal(expected.nodes, preflightNodes.get(i + 1))
-    assert.equal(expected.ok, false)
-    assert.deepEqual(results[i], { ...expected, nodes: 0 })
+    const { nodes: oracleNodes, ...oracleFields } = expected
+    const { nodes: swiftNodes, ...swiftFields } = debug[i]
+    assert.equal(expected.ok, false, label)
+    assert.equal(oracleNodes, preflightNodes.get(i + 1), label)
+    assert.equal(swiftNodes, 0, label)
+    assert.deepEqual(swiftFields, oracleFields, label)
   } else {
-    assert.deepEqual(results[i], expected, JSON.stringify(request))
+    assert.deepEqual(debug[i], expected, label)
   }
 })
-console.log('PASS', corpus.length, 'corpus cases and', requests.length - corpus.length, 'additional trees')
+console.log('PASS debug and release:', corpus.length, 'corpus cases and', requests.length - corpus.length, 'additional trees')

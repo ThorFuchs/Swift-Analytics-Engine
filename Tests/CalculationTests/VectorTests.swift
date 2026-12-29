@@ -152,3 +152,20 @@ private let weightColumn = Column(rows: [.init("A", decimal: "3"), .init("B", de
         }
     }
 }
+
+@Test func repeatedColumnAndRowShareLineageButExhaustTheReadBudget() throws {
+    let rows = (0..<64).map { Row("r\($0)", decimal: "1") }
+    let snapshot = CalculationSnapshot(columns: [prices.ref: [prices.column: Column(rows: rows)]])
+    let sum = Expr.call(.sum, [.reference(prices)])
+    let twice = Expr.call(.add, [sum, sum])
+    let result = try CalculationRequest(twice).evaluate(snapshot: snapshot).successValue()
+    #expect(result.cells == 128 && result.value == "128")
+    #expect(result.inputs == rows.map { "orders@3/\($0.id)/price" })
+
+    let first = InputReference(ref: prices.ref, column: prices.column, row: "r0")
+    let request = CalculationRequest(.call(.add, [twice, .reference(first)]))
+    let plan = try request.requirements()
+    #expect(plan.literalCells == 0 && plan.references == [prices, prices, first])
+    let failure = try #require(request.evaluate(snapshot: snapshot).failureValue)
+    #expect(failure.error == .cellBudget && failure.nodes == 0 && failure.cells == 0)
+}

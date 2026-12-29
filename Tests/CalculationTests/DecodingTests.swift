@@ -94,27 +94,69 @@ private func reject(_ text: String, _ code: CalculationError) {
     func document(_ expr: String) -> String { #"{"version":1,"expr":\#(expr)}"# }
     func tree(_ nodes: Int) -> String {
         if nodes == 1 { return #"{"decimal":"1"}"# }
-        if nodes.isMultiple(of: 2) { return #"{"op":"sum","args":[\#(tree(nodes - 1))]}"# }
-        let left = (nodes / 2) | 1
+        // A singleton sum adds one node to a leaf without changing its value.
+        if nodes == 2 { return #"{"op":"sum","args":[{"vector":["1"]}]}"# }
+        let left = (nodes - 1) / 2
         return #"{"op":"add","args":[\#(tree(left)),\#(tree(nodes - 1 - left))]}"#
     }
     for count in 63...65 {
         let vector = Array(repeating: #""0""#, count: count).joined(separator: ",")
-        let list = document(#"{"vector":[\#(vector)]}"#)
+        let list = document(#"{"op":"sum","args":[{"vector":[\#(vector)]}]}"#)
         let raw = document(tree(count))
         if count > 64 {
             reject(raw, .treeBudget)
             reject(list, .vectorSize)
         } else {
-            #expect(try CalculationRequest.decode(raw.utf8).requirements().nodes == count)
+            let plan = try CalculationRequest.decode(raw.utf8).requirements()
+            #expect(plan.nodes == count)
+            let result = try CalculationRequest.evaluate(raw.utf8).successValue()
+            #expect(result.nodes == count && result.value == "32" && result.cells == count - 63)
+            #expect(result.operations == plan.operations)
             #expect(try CalculationRequest.decode(list.utf8).requirements().literalCells == count)
+            let sum = try CalculationRequest.evaluate(list.utf8).successValue()
+            #expect(sum.value == "0" && sum.cells == count && sum.nodes == 2)
         }
     }
     reject(document(#"{"vector":[]}"#), .vectorSize)
-    var expr = #"{"vector":["1"]}"#
-    for depth in 1...11 {
-        if depth > 10 { reject(document(expr), .treeBudget) }
-        else { #expect(try CalculationRequest.decode(document(expr).utf8).requirements().nodes == depth) }
-        expr = #"{"op":"sum","args":[\#(expr)]}"#
+    var expr = #"{"decimal":"1"}"#
+    for depth in 1...10 {
+        let result = try CalculationRequest.evaluate(document(expr).utf8).successValue()
+        #expect(result.value == String(depth) && result.nodes == 2 * depth - 1)
+        expr = #"{"op":"add","args":[\#(expr),{"decimal":"1"}]}"#
     }
+    reject(document(expr), .treeBudget)
+}
+
+@Test func wireSpellingAndZeroProvenance() throws {
+    let literal = #"{"version":1,"expr":{"decimal":"\u002d0.00"},"round":{"scale":2,"mode":"halfEven"}}"#
+    let request = try CalculationRequest.decode(literal.utf8)
+    #expect(request.expression == .decimal("-0.00"))
+    let exact = try request.evaluate().successValue()
+    #expect(exact.value == "0.00" && exact.precision == .exact)
+    let tie = #"{"version":1,"expr":{"decimal":"-0.005"},"round":{"scale":2,"mode":"halfEven"}}"#
+    let rounded = try CalculationRequest.evaluate(tie.utf8).successValue()
+    #expect(rounded.value == "0.00" && rounded.precision == .rounded)
+
+    // CRLF outside the document is valid JSON whitespace, charged as two bytes.
+    let bytes = literal + String(repeating: " ", count: 65_536 - literal.utf8.count - 2) + "\r\n"
+    #expect(try CalculationRequest.evaluate(bytes.utf8).successValue() == exact)
+    reject(bytes + "\n", .byteLimit)
+    reject(#"{"version":1,"expr":{"decimal":"1\u000a"}}"#, .invalidDecimal)
+    reject(#"{"version":1,"expr":{"ref":"a","column":"b","row":"x\n"}}"#, .invalidReference)
+}
+
+@Test func unicodeLookalikesAndEscapedDuplicates() {
+    // Fullwidth digit, Arabic-Indic digit, mathematical minus and nonbreaking space.
+    for decimal in ["１", "١", "−1", "1\u{a0}", #"\uff11"#, #"\u22121"#] {
+        reject(#"{"version":1,"expr":{"decimal":"\#(decimal)"}}"#, .invalidRequest)
+        #expect(throws: RequestError.invalidDecimal) { try CalculationRequest(.decimal(decimal)).requirements() }
+    }
+    for id in ["А", "A\u{200b}", "A\u{301}", #"\u0410"#] {
+        reject(#"{"version":1,"expr":{"ref":"r","column":"c","row":"\#(id)"}}"#, .invalidRequest)
+        let reference = InputReference(ref: "r", column: "c", row: id)
+        #expect(throws: RequestError.invalidReference) { try CalculationRequest(.reference(reference)).requirements() }
+    }
+    reject(#"{"version":1,"expr":{"decimаl":"1"}}"#, .invalidRequest) // Cyrillic a
+    reject(#"{"version":1,"expr":{"op":"sum","\u006f\u0070":"mean","args":[]}}"#, .duplicateKey)
+    reject(#"{"version":1,"expr":{"op":"sum","args":[{"vector":["1"],"v\u0065ctor":["2"]}]}}"#, .duplicateKey)
 }
