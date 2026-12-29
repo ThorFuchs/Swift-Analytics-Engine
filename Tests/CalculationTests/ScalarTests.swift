@@ -162,12 +162,19 @@ private func product(_ factors: [Expr]) -> Expr {
         let large = Expr.call(.multiply, [left, right])
         let tiny = Expr.call(.multiply, [.call(.divide, [.decimal("1"), left]),
                                          .call(.divide, [.decimal("1"), right])])
+        // An oversized display can still be an exact intermediate. A zero
+        // factor must not let an oversized intermediate bypass validation.
+        let cancelled = Expr.call(.multiply, [large, .decimal("0")])
         if digits > 1024 {
+            #expect(try failure(cancelled).error == .numericLimit)
             #expect(try failure(large).error == .numericLimit)
             #expect(try failure(tiny).error == .numericLimit)
         } else {
             #expect(try failure(large).error == .outputLimit)
-            #expect(try value(tiny, scale: 0).value == "0")
+            let zero = try value(cancelled)
+            #expect(zero.value == "0" && zero.precision == .exact)
+            let rounded = try value(tiny, scale: 0)
+            #expect(rounded.value == "0" && rounded.precision == .rounded)
         }
     }
 }
@@ -179,4 +186,28 @@ private func product(_ factors: [Expr]) -> Expr {
     let fraction = product(Array(repeating: max, count: 26) + [.decimal("0.99999999999999")])
     let expr = Expr.call(.multiply, [fraction, .decimal("100000000000000000000000")])
     #expect(try failure(expr).error == .numericLimit)
+}
+
+@Test func exactSignedOutputAtBothDisplayLimits() throws {
+    // -(10^31 + 10^-96) uses 128 digits and 130 characters without padding.
+    let fraction = product(Array(repeating: Expr.decimal("0.000000000001"), count: 8))
+    func negative(_ exponent: Int) -> Expr {
+        let factor = Expr.decimal("-1" + String(repeating: "0", count: exponent - 16))
+        return .call(.subtract, [product([factor, .decimal("10000000000000000")]), fraction])
+    }
+    let result = try value(negative(31))
+    let expected = "-1" + String(repeating: "0", count: 31) + "." + String(repeating: "0", count: 95) + "1"
+    #expect(result.value == expected && result.precision == .exact)
+    #expect(result.value.utf8.count == 130)
+    #expect(try failure(negative(32)).error == .outputLimit)
+}
+
+@Test func roundingCanCarryPastTheLastOutputDigit() throws {
+    let power = product(Array(repeating: Expr.decimal("10000000000000000"), count: 8))
+    // 10^128 - 0.6 rounds down to 128 nines. The tie carries to 129 digits.
+    let below = Expr.call(.subtract, [power, .decimal("0.6")])
+    let tie = Expr.call(.subtract, [power, .decimal("0.5")])
+    let result = try value(below, scale: 0)
+    #expect(result.value == String(repeating: "9", count: 128) && result.precision == .rounded)
+    #expect(throws: CalculationError.outputLimit) { try value(tie, scale: 0) }
 }
