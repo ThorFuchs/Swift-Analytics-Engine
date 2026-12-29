@@ -1,8 +1,9 @@
 # Swift Calculation
 
-`Calculation` checks bounded v1 requests and evaluates decimal literals, named
-single cells, addition, subtraction, multiplication and division. It has no
-package dependencies and performs no I/O. The caller supplies immutable cells.
+`Calculation` evaluates bounded v1 requests with exact decimal arithmetic.
+It supports scalar arithmetic, sums, means, weighted means, percentage-point
+changes and net present value. It has no package dependencies and performs no
+I/O. The caller supplies immutable cells or ordered columns.
 
 ## Evaluate original JSON bytes
 
@@ -39,6 +40,30 @@ let answer = total.evaluate(cells: [price: CalculationCell(decimal: "10.10", uni
 Only the final display can round. For example, 1/3 requires an explicit
 `halfEven` rule, while (1/3) × 3 is exactly 1 without a rule.
 
+## Evaluate ordered columns
+
+Omit the row to select an entire column. The caller supplies the requested
+revision, column names and ordered row IDs. In this example the two prices have
+weights 3 and 1, so the weighted mean is exactly 11.4 EUR.
+
+```swift
+let snapshot = CalculationSnapshot(columns: ["orders@3": [
+    "price": .init(unit: "EUR", rows: [.init("A", decimal: "10.10"), .init("B", decimal: "15.30")]),
+    "weight": .init(rows: [.init("A", decimal: "3"), .init("B", decimal: "1")])
+]])
+let weighted = CalculationRequest(.call(.weightedMean, [
+    .reference(.init(ref: "orders@3", column: "price")),
+    .reference(.init(ref: "orders@3", column: "weight"))
+]))
+let average = weighted.evaluate(snapshot: snapshot)
+// 11.4 EUR, 3 nodes, 4 cells, 4 distinct inputs
+```
+
+The same snapshot supports single-row selections and the byte entry point
+`CalculationRequest.evaluate(bytes, snapshot: snapshot)`. See the
+[operation rules and worked examples](Documentation/AgentDeveloperKit.md#operations)
+for pairing, rate units and payment timing.
+
 ## Verify locally
 
 Swift tools 6.2 in Swift 6 mode, macOS 15+, iOS 18+ or Linux.
@@ -52,7 +77,7 @@ swift run --package-path Verification/Consumer Consumer
 node Verification/compare.mjs
 ```
 
-See the [contract and corpus split](Documentation/AgentDeveloperKit.md),
+See the [contract and corpus checks](Documentation/AgentDeveloperKit.md),
 [request schema](Schema/calc-v1.schema.json) and
 [arithmetic probe](Documentation/ScalarBackend.md). This is an unversioned
 development snapshot.

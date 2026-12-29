@@ -53,6 +53,11 @@ public struct CalculationRequest: Sendable, Equatable {
         self.halfEvenScale = halfEvenScale
     }
 
+    static func validIdentifier(_ name: String) -> Bool {
+        name.utf8.prefix(49).count <= 48 &&
+            name.wholeMatch(of: /[a-zA-Z][a-zA-Z0-9._@-]{0,47}/) != nil
+    }
+
     static func validateDecimal(_ text: String) throws(RequestError) {
         guard text.utf8.prefix(41).count <= 40,
               text.wholeMatch(of: /-?(0|[1-9][0-9]{0,23})([.][0-9]{1,14})?/) != nil
@@ -83,9 +88,7 @@ public struct CalculationRequest: Sendable, Equatable {
                 for value in values { try Self.validateDecimal(value) }
             case .reference(let input):
                 for name in [input.ref, input.column, input.row].compactMap({ $0 }) {
-                    guard name.utf8.prefix(49).count <= 48,
-                          name.wholeMatch(of: /[a-zA-Z][a-zA-Z0-9._@-]{0,47}/) != nil
-                    else { throw RequestError.invalidReference }
+                    guard Self.validIdentifier(name) else { throw RequestError.invalidReference }
                 }
                 result.references.append(input)
             case .call(let op, let args):

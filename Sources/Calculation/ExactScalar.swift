@@ -1,6 +1,7 @@
 /// A reduced signed fraction. No intermediate result has a display scale.
 struct ExactScalar: Sendable {
-    private let negative: Bool
+    let isNegative: Bool
+    var isZero: Bool { numerator == .zero }
     private let numerator: Magnitude
     private let denominator: Magnitude
 
@@ -16,7 +17,7 @@ struct ExactScalar: Sendable {
         guard d != .zero else { throw .divisionByZero }
         // Match v1 before cancellation, including cross products in addition.
         guard n.digits <= 1024, d.digits <= 1024 else { throw .numericLimit }
-        self.negative = negative && n != .zero
+        self.isNegative = negative && n != .zero
         var a = n
         var b = d
         while b != .zero {
@@ -26,24 +27,24 @@ struct ExactScalar: Sendable {
         denominator = d.dividing(by: a).quotient
     }
 
-    func adding(_ other: Self, subtract: Bool) throws(CalculationError) -> Self {
+    func adding(_ other: Self, subtract: Bool = false) throws(CalculationError) -> Self {
         let left = numerator * other.denominator
         let right = other.numerator * denominator
         let bottom = denominator * other.denominator
-        let rightNegative = other.negative != subtract
-        if negative == rightNegative {
-            return try Self(negative, left + right, bottom)
+        let rightNegative = other.isNegative != subtract
+        if isNegative == rightNegative {
+            return try Self(isNegative, left + right, bottom)
         }
         if left < right { return try Self(rightNegative, right - left, bottom) }
-        return try Self(negative, left - right, bottom)
+        return try Self(isNegative, left - right, bottom)
     }
 
     func multiplied(by other: Self) throws(CalculationError) -> Self {
-        try Self(negative != other.negative, numerator * other.numerator, denominator * other.denominator)
+        try Self(isNegative != other.isNegative, numerator * other.numerator, denominator * other.denominator)
     }
 
     func divided(by other: Self) throws(CalculationError) -> Self {
-        try Self(negative != other.negative, numerator * other.denominator, denominator * other.numerator)
+        try Self(isNegative != other.isNegative, numerator * other.denominator, denominator * other.numerator)
     }
 
     /// A reduced denominator must divide a power of ten for an exact decimal.
@@ -79,7 +80,7 @@ struct ExactScalar: Sendable {
             text = String(repeating: "0", count: max(0, scale + 1 - text.count)) + text
             text.insert(".", at: text.index(text.endIndex, offsetBy: -scale))
         }
-        if negative && whole != .zero { text = "-" + text }
+        if isNegative && whole != .zero { text = "-" + text }
         return (text, remainder == .zero ? .exact : .rounded)
     }
 }

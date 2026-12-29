@@ -1,6 +1,6 @@
 # Calculation v1
 
-The product `Calculation` has no dependencies. `CalculationRequest.requirements()` checks the typed expression and returns operations in evaluation order, all references in encounter order including repetitions, node count and literal vector cells. A successful preflight says nothing about operand types, data availability, numerical results or permission to read. A consumer must resolve the exact input revision and charge selected cells as well.
+The product `Calculation` has no dependencies. `CalculationRequest.requirements()` checks the typed expression and returns operations in evaluation order, all references in encounter order including repetitions, node count and literal vector cells. A successful preflight says nothing about operand types, data availability, numerical results or permission to read. The caller supplies the exact input revision. Evaluation charges selected cells as well.
 
 ## Wire contract
 
@@ -16,31 +16,69 @@ Use [requests](../Schema/calc-v1.schema.json) and [results](../Schema/result-v1.
 
 The oracle reduces integer fractions. Only the final scalar may be rounded. An omitted rule requires a terminating decimal. Explicit half-even rounding allows scales 0–12 and preserves trailing zeros. Mark an actual loss of precision as `rounded`. Invalid inputs return a stable error and no partial value. Operation counts and distinct source cells support verification.
 
-## Swift scalar execution
+## Swift execution
 
 Pass original UTF-8 bytes to `CalculationRequest.decode(_:)`. It throws a
 `CalculationError` on intake or preflight failure. The original typed
 `requirements()` still throws `RequestError`. A decoded request retains decimal
 spelling until evaluation. For wire responses, encode `CalculationResult`
-directly, including the failure case. The static `evaluate(_:cells:)` includes
-decoding, while `evaluate(cells:)` checks an already constructed request.
+directly, including the failure case. Both `evaluate(_:cells:)` and `evaluate(_:snapshot:)` decode
+bytes. Their instance counterparts evaluate a constructed request.
 
-Resolve the exact revision, row and column in each `InputReference` outside
-the library. A snapshot is a value of type `[InputReference: CalculationCell]`.
-An absent key yields `inputDenied` and consumes no cell. A selected nil decimal
-consumes one cell and yields `missingValue`. The string `"0"` is a number.
-Cell decimals obey the literal grammar. The default unit is `"1"`. Empty units
-or units exceeding 128 UTF-8 bytes yield `invalidUnit`. Repeated references
-consume one cell per occurrence. Successful `inputs` list distinct
-`ref/row/column` keys in first encounter order. Operations are in postorder.
+### Snapshots and work counts
 
-The execution budget reserves literal cells plus each selected single-cell
-occurrence before arithmetic. Structural or reservation failures report zero
-nodes and cells. Execution failures report nodes entered and cells consumed
-up to failure. A reference with no row selects a whole column. A column or
-vector used as a scalar yields `expectedScalar`. Unknown names yield
-`unknownOperation`. Known CAL02 calls yield `unsupportedOperation` before
-evaluating their arguments, after structural checks and reservation.
+Use `CalculationSnapshot(columns:)` for columns and individual rows. Keys
+select an exact revision, then a column name. A column has one unit and
+ordered rows. An omitted `row` selects the whole vector even for one row.
+Supplying a row selects only that cell. The original `evaluate(cells:)`
+overload accepts an exact `[InputReference: CalculationCell]` map. It
+keeps reporting `expectedScalar` for column references because a set of
+individual cells does not establish a column order.
+
+* A missing revision, column, row or empty selected column yields
+  `inputDenied` and consumes no cells. A selected nil decimal consumes one
+  cell and yields `missingValue`. The string `"0"` is a number. An empty
+  literal vector fails preflight with `vectorSize`.
+* Swift checks the shape of each referenced snapshot column, including
+  single-row lookups. Each column holds at most 64 rows. Duplicate or
+  malformed IDs yield `invalidReference`. The same ID grammar applies
+  to snapshot rows and request selectors. Decimal validation occurs only
+  for selected rows. The default unit is `"1"`. Empty units or units
+  exceeding 128 UTF-8 bytes yield `invalidUnit`.
+* Before arithmetic, evaluation reserves all literal cells and each
+  occurrence of a resolved selection against the same 128-cell budget.
+  Structural and budget failures report zero work. Execution failures
+  count nodes entered and cells actually visited through the failing cell.
+  For example, a null second row of three costs two reads. The oracle
+  charges all three rows up front. It also trusts dataset row identifiers
+  and applies the 64-item limit only to literal vectors.
+* A repeated reference is charged again. Successful `inputs` list distinct
+  `ref/row/column` keys in first encounter order. Operations are in postorder.
+  The result must be scalar. Wrong shapes yield `expectedScalar` or
+  `expectedVector`. Unknown operation names yield `unknownOperation`.
+
+### Operations
+
+`sum`, `mean` and `weightedMean` preserve the value unit. Weighted vectors
+must have equal lengths. Weights must be unitless and nonnegative with
+a positive sum. Individual zero weights are allowed. Two literal vectors
+pair by position. Identified columns must have the same revision and
+identical ordered row IDs. Mixed or reordered pairs yield `alignment`.
+The oracle stores a single row order per revision. Swift checks both
+columns explicitly because the caller can supply different orders.
+
+`deltaPP` takes two `bp` scalars. A move from 5,000 to 7,500 basis points
+changes the rate from 50% to 75%. Dividing the 2,500 bp difference by 100
+gives **25 percentage points** (`pp`). Dividing by the original 5,000 bp
+and multiplying by 100 gives **50% relative change** (unit `1`). These
+are cases 1 and 2 in the [examples](../Reference/fixtures/examples.json).
+
+`npv` takes a unitless fractional rate greater than −1 and at least two
+cash flows in equal periods. Literal positions start at zero. Named rows
+must be exactly `t0`, `t1`, … in that order. The first cash flow is
+undiscounted. The result retains the cash unit. In case 4 the value is
+`−100 + 55 / 1.1 + 60.50 / 1.1² = 0` EUR. Display at scale 2 gives
+`0.00` with exact precision.
 
 ### Limits and differences from the oracle
 
@@ -66,13 +104,8 @@ evaluating their arguments, after structural checks and reservation.
 ## Verification
 
 Numbering follows [examples](../Reference/fixtures/examples.json) then
-[tests](../Reference/fixtures/tests.json), starting at 1.
-
-| Scope | Cases | Check |
-| --- | --- | --- |
-| CAL01 values and scalar errors | 2, 5–7, 12–15, 21, 22 | Stored expected fields |
-| CAL01 intake and preflight | 26–33 | Stored errors, including malformed deferred calls |
-| CAL02 | 1, 3, 4, 8–11, 16–20, 23–25 | Explicit rejection pending column, aggregate, delta and finance support |
+[tests](../Reference/fixtures/tests.json), starting at 1. All 33 requests
+run through the external Swift consumer. There are no deferred operations.
 
 Run from the root with Python 3.10+ and the separate Draft 2020-12 validator.
 
@@ -81,11 +114,13 @@ python3 -m pip install --target .build/schema-check jsonschema==4.25.1
 PYTHONPATH=.build/schema-check python3 Verification/check_results.py
 ```
 
-This checks all 33 requests against the recorded schema validity, validates
-every Swift response against the result schema and checks the split above.
-It also verifies the repeated read, operation order and distinct lineage
-in case 2. `node Verification/compare.mjs` compares complete results for
-400 additional deterministic scalar trees against the unchanged oracle.
-`node Reference/test.mjs` independently checks all 33 reference cases and
-both original lineage assertions. The two original lineage cases use CAL02
-operations. No fixture or schema is regenerated.
+This checks schema validity, every stored expected field, all Swift
+response envelopes and the original lineage assertions in cases 1 and 3.
+`node Reference/test.mjs` independently checks the unchanged Node oracle.
+
+`node Verification/compare.mjs` compares the complete Swift and oracle
+responses for the 33 cases plus 562 additional deterministic trees. For
+cases 26–29, 30, 32 and 33, Swift preflight rejects the request before
+execution and reports zero nodes. The oracle visits 1, 2, 20 and 2 nodes
+respectively. The comparison pins these counts explicitly and requires
+every other field to match. No fixture or schema is regenerated.
