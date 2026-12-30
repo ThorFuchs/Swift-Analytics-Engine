@@ -87,6 +87,22 @@ development snapshot.
 
 ## Typed analyses
 
+Start with the [public comparison client](Verification/Analysis/Sources/Example/Metrics.swift).
+It checks the plan against an allowlist before supplying the snapshot.
+Keep the plan with the report to interpret result IDs, units, work and
+assumptions. All examples use synthetic data.
+
+```sh
+swift run --package-path Verification/Analysis Example metrics
+swift run --package-path Verification/Analysis Example bridge
+swift run --package-path Verification/Analysis Example all
+node Verification/Analysis/bridge.mjs
+```
+
+The client prints one JSON value per line. Use the individual commands
+below to isolate a method. These are Swift analyses alongside the v1
+wire format. The library never parses a business question.
+
 - [CAL05 · Add typed comparisons with explicit bases and per-result work](Documentation/BusinessMetrics.md)
 - [CAL06 · Reconcile the volume, mix and price bridge](Documentation/RevenueBridge.md)
 - [CAL07 · Evaluate bounded operating scenarios and sensitivity grids](Documentation/Scenarios.md)
@@ -94,3 +110,4 @@ development snapshot.
 - [CAL12 · Bound rational root and bracket searches](Documentation/Numerics.md)
 - [CAL09 · Add calendar comparisons, trend and bounded CAGR](Documentation/Periods.md)
 - [CAL10 · Trace periodic cash flows, payback and IRR coverage](Documentation/Investment.md)
+- [CAL11 · Add exact descriptive estimators and certified dispersion](Documentation/Statistics.md)
