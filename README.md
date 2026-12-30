@@ -91,3 +91,4 @@ development snapshot.
 - [CAL06 · Reconcile the volume, mix and price bridge](Documentation/RevenueBridge.md)
 - [CAL07 · Evaluate bounded operating scenarios and sensitivity grids](Documentation/Scenarios.md)
 - [CAL08 · Solve linear targets and verify discrete thresholds](Documentation/Targets.md)
+- [CAL12 · Bound rational root and bracket searches](Documentation/Numerics.md)

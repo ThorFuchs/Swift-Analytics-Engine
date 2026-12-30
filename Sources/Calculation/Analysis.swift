@@ -74,9 +74,9 @@ public struct AnalysisReport: Sendable, Encodable {
 // and once in each dependent result, even if a partial is used more than once.
 final class AnalysisRun {
     let plan: AnalysisPlan
-    private var keys: [String] = []
+    private(set) var keys: [String] = []
     private var units: [String: String] = [:]
-    private var steps = 0
+    private(set) var steps = 0
     private var results: [Metric] = []
 
     init(_ plan: AnalysisPlan) { self.plan = plan }

@@ -220,3 +220,15 @@ extension ExactScalar {
         return try Self(false, up && rest != .zero ? whole + .one : whole, .one)
     }
 }
+
+extension ExactScalar {
+    var fraction: String { (isNegative ? "-" : "") + numerator.text + "/" + denominator.text }
+
+    // Only search coordinates are projected onto the decimal lattice.
+    // Residuals and the values whose roots are sought remain rational.
+    func grid(_ digits: Int) throws -> Self {
+        let factor = Magnitude.powerOfTen(digits)
+        let (q, r) = (numerator * factor).dividing(by: denominator)
+        return try Self(isNegative, r + r >= denominator ? q + .one : q, factor)
+    }
+}
