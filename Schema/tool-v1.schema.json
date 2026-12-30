@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Calculation tool request v1",
+  "description": "One analysis over authorized snapshot coordinates. Pass original UTF-8 bytes for strict lexical checks and run preflight for semantic limits.",
+  "type": "object",
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "tool": {
+      "enum": ["comparison", "bridge", "scenarios", "target", "periods", "investment", "statistics", "root"]
+    },
+    "arguments": {"type": "object"}
+  },
+  "required": ["version", "tool", "arguments"],
+  "additionalProperties": false,
+  "oneOf": [
+    {"properties": {"tool": {"const": "comparison"}, "arguments": {"$ref": "#/$defs/comparison"}}},
+    {"properties": {"tool": {"const": "bridge"}, "arguments": {"$ref": "#/$defs/bridge"}}},
+    {"properties": {"tool": {"const": "scenarios"}, "arguments": {"$ref": "#/$defs/scenarios"}}},
+    {"properties": {"tool": {"const": "target"}, "arguments": {"$ref": "#/$defs/target"}}},
+    {"properties": {"tool": {"const": "periods"}, "arguments": {"$ref": "#/$defs/periods"}}},
+    {"properties": {"tool": {"const": "investment"}, "arguments": {"$ref": "#/$defs/investment"}}},
+    {"properties": {"tool": {"const": "statistics"}, "arguments": {"$ref": "#/$defs/statistics"}}},
+    {"properties": {"tool": {"const": "root"}, "arguments": {"$ref": "#/$defs/root"}}}
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._@-]{0,47}$"},
+    "unit": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[ -~]+$"},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "decimal": {"type": "string", "pattern": "^-?(0|[1-9][0-9]{0,23})(\\.[0-9]{1,14})?$"},
+    "scale": {"type": "integer", "minimum": 0, "maximum": 12},
+    "search": {
+      "type": "object",
+      "properties": {
+        "scale": {"$ref": "#/$defs/scale"},
+        "tolerancePlaces": {"type": "integer", "minimum": 1, "maximum": 12},
+        "iterations": {"type": "integer", "minimum": 1, "maximum": 96}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "bracket": {
+      "type": "object",
+      "properties": {"lower": {"$ref": "#/$defs/decimal"}, "upper": {"$ref": "#/$defs/decimal"}},
+      "required": ["lower", "upper"],
+      "additionalProperties": false
+    },
+    "cell": {
+      "type": "object",
+      "properties": {
+        "ref": {"$ref": "#/$defs/id"},
+        "column": {"$ref": "#/$defs/id"},
+        "row": {"$ref": "#/$defs/id"}
+      },
+      "required": ["ref", "column", "row"],
+      "additionalProperties": false
+    },
+    "column": {
+      "type": "object",
+      "properties": {"ref": {"$ref": "#/$defs/id"}, "column": {"$ref": "#/$defs/id"}},
+      "required": ["ref", "column"],
+      "additionalProperties": false
+    },
+    "role": {"enum": ["price", "cost", "units", "fixed"]},
+    "operating": {
+      "type": "object",
+      "properties": {
+        "price": {"$ref": "#/$defs/cell"},
+        "cost": {"$ref": "#/$defs/cell"},
+        "units": {"$ref": "#/$defs/cell"},
+        "fixed": {"$ref": "#/$defs/cell"},
+        "currency": {"$ref": "#/$defs/currency"}
+      },
+      "required": ["price", "cost", "units", "fixed", "currency"],
+      "additionalProperties": false
+    },
+    "axis": {
+      "type": "object",
+      "properties": {
+        "role": {"$ref": "#/$defs/role"},
+        "values": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/decimal"},
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      },
+      "required": ["role", "values"],
+      "additionalProperties": false
+    },
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "changes": {
+          "type": "object",
+          "properties": {
+            "price": {"$ref": "#/$defs/decimal"},
+            "cost": {"$ref": "#/$defs/decimal"},
+            "units": {"$ref": "#/$defs/decimal"},
+            "fixed": {"$ref": "#/$defs/decimal"}
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": ["id", "changes"],
+      "additionalProperties": false
+    },
+    "comparison": {
+      "type": "object",
+      "properties": {
+        "measure": {"$ref": "#/$defs/id"},
+        "basis": {"enum": ["time", "benchmark", "composition"]},
+        "current": {"oneOf": [{"$ref": "#/$defs/cell"}, {"$ref": "#/$defs/column"}]},
+        "baseline": {"oneOf": [{"$ref": "#/$defs/cell"}, {"$ref": "#/$defs/column"}]},
+        "unit": {"$ref": "#/$defs/unit"},
+        "metrics": {
+          "type": "array",
+          "items": {"enum": ["absolute", "growth", "points", "share", "grossMargin", "weightedRate"]},
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "scale": {"$ref": "#/$defs/scale"}
+      },
+      "required": ["measure", "basis", "current", "baseline", "unit", "metrics"],
+      "additionalProperties": false
+    },
+    "bridge": {
+      "type": "object",
+      "properties": {
+        "oldUnits": {"$ref": "#/$defs/column"},
+        "newUnits": {"$ref": "#/$defs/column"},
+        "oldPrice": {"$ref": "#/$defs/column"},
+        "newPrice": {"$ref": "#/$defs/column"},
+        "currency": {"$ref": "#/$defs/currency"},
+        "scale": {"$ref": "#/$defs/scale"}
+      },
+      "required": ["oldUnits", "newUnits", "oldPrice", "newPrice", "currency"],
+      "additionalProperties": false
+    },
+    "scenarios": {
+      "type": "object",
+      "properties": {
+        "model": {"$ref": "#/$defs/operating"},
+        "cases": {"type": "array", "items": {"$ref": "#/$defs/scenario"}, "minItems": 0, "maxItems": 64},
+        "axes": {"type": "array", "items": {"$ref": "#/$defs/axis"}, "minItems": 1, "maxItems": 2},
+        "scale": {"$ref": "#/$defs/scale"}
+      },
+      "required": ["model"],
+      "additionalProperties": false,
+      "oneOf": [{"required": ["cases"]}, {"required": ["axes"]}]
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "oneOf": [
+            {"$ref": "#/$defs/operating"},
+            {
+              "type": "object",
+              "properties": {
+                "low": {"$ref": "#/$defs/cell"},
+                "high": {"$ref": "#/$defs/cell"},
+                "unit": {"$ref": "#/$defs/unit"}
+              },
+              "required": ["low", "high", "unit"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "slope": {"$ref": "#/$defs/cell"},
+                "intercept": {"$ref": "#/$defs/cell"},
+                "unit": {"$ref": "#/$defs/unit"}
+              },
+              "required": ["slope", "intercept", "unit"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "target": {
+          "type": "object",
+          "properties": {"decimal": {"$ref": "#/$defs/decimal"}, "unit": {"$ref": "#/$defs/unit"}},
+          "required": ["decimal", "unit"],
+          "additionalProperties": false
+        },
+        "lower": {"$ref": "#/$defs/decimal"},
+        "upper": {"$ref": "#/$defs/decimal"},
+        "threshold": {
+          "type": "object",
+          "properties": {"direction": {"enum": ["atLeast", "atMost"]}, "step": {"$ref": "#/$defs/decimal"}},
+          "required": ["direction", "step"],
+          "additionalProperties": false
+        },
+        "scale": {"$ref": "#/$defs/scale"}
+      },
+      "required": ["model", "target", "lower", "upper"],
+      "additionalProperties": false
+    },
+    "periods": {
+      "type": "object",
+      "properties": {
+        "column": {"$ref": "#/$defs/column"},
+        "frequency": {"enum": ["monthly", "quarterly", "annual"]},
+        "periods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "year": {"type": "integer", "minimum": 1, "maximum": 9999},
+              "slot": {"type": "integer", "minimum": 1, "maximum": 12}
+            },
+            "required": ["year"],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 64
+        },
+        "unit": {"$ref": "#/$defs/unit"},
+        "window": {"type": "integer", "minimum": 1, "maximum": 64},
+        "scale": {"$ref": "#/$defs/scale"},
+        "cagr": {"$ref": "#/$defs/search"}
+      },
+      "required": ["column", "frequency", "periods", "unit", "window"],
+      "additionalProperties": false
+    },
+    "investment": {
+      "type": "object",
+      "properties": {
+        "cash": {"$ref": "#/$defs/column"},
+        "rate": {"$ref": "#/$defs/cell"},
+        "currency": {"$ref": "#/$defs/currency"},
+        "terminal": {"oneOf": [{"const": "included"}, {"$ref": "#/$defs/cell"}]},
+        "scenarios": {"type": "array", "items": {"$ref": "#/$defs/decimal"}, "minItems": 0, "maxItems": 8},
+        "brackets": {"type": "array", "items": {"$ref": "#/$defs/bracket"}, "minItems": 0, "maxItems": 4},
+        "search": {"$ref": "#/$defs/search"},
+        "scale": {"$ref": "#/$defs/scale"}
+      },
+      "required": ["cash", "rate", "currency"],
+      "additionalProperties": false,
+      "dependentSchemas": {"search": {"required": ["brackets"], "properties": {"brackets": {"minItems": 1}}}}
+    },
+    "statistics": {
+      "type": "object",
+      "properties": {
+        "values": {"$ref": "#/$defs/column"},
+        "unit": {"$ref": "#/$defs/unit"},
+        "paired": {"$ref": "#/$defs/column"},
+        "pairedUnit": {"$ref": "#/$defs/unit"},
+        "probabilities": {"type": "array", "items": {"$ref": "#/$defs/decimal"}, "minItems": 0, "maxItems": 16},
+        "scale": {"$ref": "#/$defs/scale"},
+        "roots": {"$ref": "#/$defs/search"}
+      },
+      "required": ["values", "unit"],
+      "additionalProperties": false,
+      "dependentRequired": {"pairedUnit": ["paired"]}
+    },
+    "root": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "radicand": {"$ref": "#/$defs/cell"},
+            "degree": {"type": "integer", "minimum": 1, "maximum": 12},
+            "search": {"$ref": "#/$defs/search"}
+          },
+          "required": ["radicand", "degree"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "cash": {"$ref": "#/$defs/column"},
+            "currency": {"$ref": "#/$defs/currency"},
+            "bracket": {"$ref": "#/$defs/bracket"},
+            "search": {"$ref": "#/$defs/search"}
+          },
+          "required": ["cash", "currency", "bracket"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

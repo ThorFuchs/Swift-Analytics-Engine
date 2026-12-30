@@ -5,6 +5,15 @@ It supports scalar arithmetic, sums, means, weighted means, percentage-point
 changes and net present value. It has no package dependencies and performs no
 I/O. The caller supplies immutable cells or ordered columns.
 
+The separate [CalculationTool adapter](Documentation/ToolAdapter.md)
+accepts structured requests for all eight typed analyses. It lets a host
+check exact references, overrides and work limits before resolving data.
+
+```sh
+head -n 1 Verification/Tool/requests.jsonl | swift run --package-path Verification/Tool ToolExample --plan
+head -n 1 Verification/Tool/requests.jsonl | swift run --package-path Verification/Tool ToolExample
+```
+
 ## Evaluate original JSON bytes
 
 ```swift

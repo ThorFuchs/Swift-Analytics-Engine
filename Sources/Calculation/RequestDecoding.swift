@@ -1,10 +1,8 @@
 extension CalculationRequest {
     /// Decode original UTF-8 bytes before any dictionary or number conversion by a caller.
     public static func decode(_ bytes: some Collection<UInt8>) throws(CalculationError) -> Self {
-        guard bytes.prefix(65_537).count <= 65_536 else { throw .byteLimit }
-        var reader = RequestReader(bytes: ArraySlice(bytes))
-        let root = try reader.read(depth: 1)
-        guard reader.next == nil, case .object(let fields) = root,
+        let root = try RequestField.parse(bytes, maxMembers: 3)
+        guard case .object(let fields) = root,
               fields.keys.allSatisfy({ ["version", "expr", "round"].contains($0) }),
               case .number(let version) = fields["version"], let expr = fields["expr"]
         else { throw .invalidRequest }
@@ -25,8 +23,16 @@ extension CalculationRequest {
     }
 }
 
-private enum Field {
-    case object([String: Field]), array([Field]), text(String), number(String), other
+package enum RequestField {
+    case object([String: RequestField]), array([RequestField]), text(String), number(String), other
+
+    package static func parse(_ bytes: some Collection<UInt8>, maxMembers: Int) throws(CalculationError) -> Self {
+        guard bytes.prefix(65_537).count <= 65_536 else { throw .byteLimit }
+        var reader = RequestReader(bytes: ArraySlice(bytes), maxMembers: maxMembers)
+        let root = try reader.read(depth: 1)
+        guard reader.next == nil else { throw .invalidRequest }
+        return root
+    }
 
     func expression() throws(CalculationError) -> CalculationExpression {
         guard case .object(let fields) = self else { throw .invalidRequest }
@@ -69,6 +75,7 @@ private enum Field {
 /// when escaped. No valid v1 object has more than three members.
 private struct RequestReader {
     var bytes: ArraySlice<UInt8>
+    let maxMembers: Int
 
     var next: UInt8? {
         mutating get {
@@ -85,19 +92,19 @@ private struct RequestReader {
         return true
     }
 
-    mutating func read(depth: Int) throws(CalculationError) -> Field {
+    mutating func read(depth: Int) throws(CalculationError) -> RequestField {
         guard let byte = next else { throw .invalidRequest }
         switch byte {
         case 123: // {
             guard depth <= 24 else { throw .nestingLimit }
             bytes.removeFirst()
-            var fields = [String: Field]()
+            var fields = [String: RequestField]()
             if !take(125) {
                 repeat {
                     guard next == 34 else { throw .invalidRequest }
                     let key = try string()
                     guard fields[key] == nil else { throw .duplicateKey }
-                    guard fields.count < 3, take(58) else { throw .invalidRequest }
+                    guard fields.count < maxMembers, take(58) else { throw .invalidRequest }
                     fields[key] = try read(depth: depth + 1)
                 } while take(44)
                 guard take(125) else { throw .invalidRequest }
@@ -106,7 +113,7 @@ private struct RequestReader {
         case 91: // [
             guard depth <= 24 else { throw .nestingLimit }
             bytes.removeFirst()
-            var values = [Field]()
+            var values = [RequestField]()
             if !take(93) {
                 repeat {
                     guard values.count < 64 else { throw .vectorSize }
