@@ -1,0 +1,87 @@
+/// Old and new measures must describe the same ordered set of products.
+public struct RevenueBridge: Sendable {
+    let columns: [InputReference]
+    let currency: String
+    let scale: Int
+
+    public init(oldUnits: InputReference, newUnits: InputReference, oldPrice: InputReference,
+                newPrice: InputReference, currency: String, scale: Int = 2) {
+        columns = [oldUnits, newUnits, oldPrice, newPrice]
+        self.currency = currency
+        self.scale = scale
+    }
+
+    public func requirements() throws -> AnalysisPlan {
+        guard columns.allSatisfy({ $0.row == nil && $0.ref == columns[0].ref }),
+              currency.utf8.count == 3, currency.utf8.allSatisfy({ (65...90).contains($0) })
+        else { throw AnalysisError.incompatibleBasis }
+        return try AnalysisPlan("volume-mix-price.v1", columns,
+                                ["sum", "weightedMean", "multiply", "subtract", "divide", "reconcile"],
+                                ["order": "volume,mix,price", "currency": currency,
+                                 "quantity": "comparable units", "products": "matched only"],
+                                cells: 128, work: 768, scale: scale)
+    }
+
+    public func evaluate(_ snapshot: CalculationSnapshot) throws -> AnalysisReport {
+        let run = try AnalysisRun(requirements())
+        let ids = try snapshot.selection(columns[0]).rows.map(\.id)
+        guard ids.count <= 32 else { throw AnalysisError.workLimit }
+        let q0 = try run.read(snapshot, columns[0], unit: "1", rows: ids)
+        let q1 = try run.read(snapshot, columns[1], unit: "1", rows: ids)
+        let p0 = try run.read(snapshot, columns[2], unit: currency, rows: ids)
+        let p1 = try run.read(snapshot, columns[3], unit: currency, rows: ids)
+        let n0 = try run.sum(q0), n1 = try run.sum(q1)
+        guard !n0.number.isZero, !n1.number.isZero, !(q0 + q1).contains(where: { $0.number.isNegative })
+        else { throw CalculationError.invalidWeights }
+
+        func products(_ a: [Amount], _ b: [Amount]) throws -> [Amount] {
+            try zip(a, b).map { try $0 * $1 }
+        }
+        let old = try products(q0, p0), new = try products(q1, p1)
+        let start = try run.sum(old), end = try run.sum(new)
+        let avg0 = try start / n0, avg1 = try end / n1
+        let volumeStage = try n1 * avg0
+        let mixStage = try run.sum(products(q1, p0))
+        let fixedMix = try run.sum(products(q0, p1)) / n0
+        let volume = try volumeStage - start
+        let mix = try mixStage - volumeStage
+        var priceEffects = [Amount]()
+        var productChanges = [Amount]()
+        let hundred = try run.number("100")
+        for i in ids.indices {
+            let change = try p1[i] - p0[i]
+            priceEffects.append(try change * q1[i])
+            let product = try new[i] - old[i]
+            productChanges.append(product)
+            try run.emit("unitChange." + ids[i], change, currency)
+            try run.emit("product." + ids[i], product, currency)
+            try run.emit("oldShare." + ids[i], q0[i] / n0 * hundred, "%")
+            try run.emit("newShare." + ids[i], q1[i] / n1 * hundred, "%")
+        }
+        let price = try run.sum(priceEffects)
+        let observed = try end - start
+        let residual = try observed - (volume + mix + price)
+        let productResidual = try observed - run.sum(productChanges)
+        guard residual.number.isZero, productResidual.number.isZero else { throw AnalysisError.incompatibleBasis }
+
+        for (id, value) in [("oldRevenue", start), ("volumeStage", volumeStage), ("mixStage", mixStage),
+                            ("newRevenue", end), ("volume", volume), ("mix", mix), ("price", price),
+                            ("observedDelta", observed), ("residual", residual), ("productResidual", productResidual),
+                            ("oldAverage", avg0), ("newAverage", avg1), ("newAtOldMix", fixedMix)] {
+            try run.emit(id, value, currency)
+        }
+        try run.growth("revenueGrowth", end, start)
+        try run.growth("averageGrowth", avg1, avg0)
+        if ids.count == 2 {
+            let spread = try p1[1] - p1[0]
+            if !spread.number.isZero {
+                let fraction = try (avg0 - p1[0]) / spread
+                if !fraction.number.isNegative, !(try run.number("1") - fraction).number.isNegative {
+                    try run.emit("requiredShare." + ids[1], fraction * hundred, "%",
+                                 notes: ["target": "oldAverage", "prices": "new"])
+                }
+            }
+        }
+        return run.report
+    }
+}
