@@ -211,3 +211,12 @@ private struct Magnitude: Sendable, Comparable {
         return (Self(quotient), rest)
     }
 }
+
+extension ExactScalar {
+    /// Lattice indices are nonnegative offsets from the lower bound.
+    func latticeIndex(up: Bool) throws -> Self {
+        guard !isNegative else { throw AnalysisError.domain }
+        let (whole, rest) = numerator.dividing(by: denominator)
+        return try Self(false, up && rest != .zero ? whole + .one : whole, .one)
+    }
+}

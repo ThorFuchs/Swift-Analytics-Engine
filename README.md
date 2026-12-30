@@ -90,3 +90,4 @@ development snapshot.
 - [CAL05 · Add typed comparisons with explicit bases and per-result work](Documentation/BusinessMetrics.md)
 - [CAL06 · Reconcile the volume, mix and price bridge](Documentation/RevenueBridge.md)
 - [CAL07 · Evaluate bounded operating scenarios and sensitivity grids](Documentation/Scenarios.md)
+- [CAL08 · Solve linear targets and verify discrete thresholds](Documentation/Targets.md)
