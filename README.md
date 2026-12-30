@@ -2,6 +2,9 @@
 
 See the [SwiftPM migration guide](Documentation/PackageIdentity.md) for the package URL and both product labels.
 
+The [AN01–AN03 integration acceptance record](Documentation/IntegrationAcceptance-AN01-AN03.md)
+identifies the accepted revision `c88330c4`, the verified results and the remaining platform checks.
+
 `Calculation` evaluates bounded v1 requests with exact decimal arithmetic.
 It supports scalar arithmetic, sums, means, weighted means, percentage-point
 changes and net present value. It has no package dependencies and performs no
