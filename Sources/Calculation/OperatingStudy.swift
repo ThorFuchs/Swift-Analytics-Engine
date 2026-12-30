@@ -33,6 +33,8 @@ public enum OperatingMethod: Sendable {
 
     case assortment(oldIDs: [String], newIDs: [String], complete: Bool)
 
+    case rateMix(oldMeaning: String, newMeaning: String)
+
     func specification() throws -> StudySpec {
         switch self {
         case .workingCapital(let source, let purchases):
@@ -59,6 +61,14 @@ public enum OperatingMethod: Sendable {
                              notes:["coverage":"complete", "order":"volume,mix,price,entry,exit",
                                     "oldIDs":old.joined(separator:","), "newIDs":new.joined(separator:","),
                                     "price":"nonnegative revenue / positive comparable units on matched rows"])
+        case .rateMix(let old, let new):
+            guard CalculationRequest.validIdentifier(old), CalculationRequest.validIdentifier(new), old == new
+            else { throw AnalysisError.incompatibleBasis }
+            let roles = ["successes","eligible"]
+            return StudySpec("rateMix", roles, roles, columns:Set(roles), counts:Set(roles),
+                             notes:["meaning":old,"population":"same ordered groups, positive eligible counts",
+                                    "order":"mix,within", "rate":"100 * successes / eligible",
+                                    "comparison":"descriptive, strict reversal on unrounded rates"])
         case .profit:
             let roles = ["units","revenue","variable","fixed"]
             return StudySpec("profit", roles, roles, columns: ["units","revenue","variable"],
@@ -143,6 +153,7 @@ public struct OperatingStudy: Sendable {
         case .collectionTarget(let source, let minimum, let lower, let upper):
             try book.target(source,minimum,lower,upper)
         case .assortment(let old, let new, _): try book.assortment(old,new)
+        case .rateMix: try book.rateMix()
         case .profit: try book.profit()
         }
         return book.report
