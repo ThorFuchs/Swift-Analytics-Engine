@@ -66,3 +66,10 @@ w = capital(reports[2], [sum(r0),sum(c0),84], [sum(r1),sum(c1),154], [14,21,14],
 assert (w["capitalStage"],w["activity"],w["daysEffect"]) == (F(422,15),F(107,15),F(493,15))
 cycle = capital(reports[3], [900,540,360], [1080,630,450], [100,120,60],[144,126,90])
 assert (cycle["oldCycle"],cycle["newCycle"],cycle["activity"],cycle["daysEffect"]) == (15,12,25,-5)
+
+cash = metrics(reports[4])
+operating = profit1 + 6 - 4 + (14+21-14) - (47+35-21)
+free = operating-12
+assert cash["operatingProfit"] == profit1 and cash["capitalCash"] == w["cashEffect"]
+assert cash["operatingCash"] == operating == -14 and cash["freeCash"] == free == -26
+assert cash["operatingResidual"] == cash["freeResidual"] == 0
