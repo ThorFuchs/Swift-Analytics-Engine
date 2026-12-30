@@ -99,3 +99,109 @@ assert rates["mixResidual"] == rates["withinResidual"] == rates["rateResidual"] 
 for group, expected in [("A",[10,90,80,70,-10,64,-9]), ("B",[90,10,20,10,-10,-16,-1])]:
     assert [rates[k+"."+group] for k in ("oldShare","newShare","oldRate","newRate","change","mix","within")] == expected
 assert reports[7]["status"]["direction"] == "reversal"
+
+# All four stages in the main population must agree at the original cell level.
+assert len(reports) == 18
+def display(report, key):
+    return next(e["display"] for e in report["results"] if e["display"]["id"] == key)
+
+def inputs(report, key):
+    return display(report,key)["inputs"]
+
+def check_chain(chain, revision, fixed, payable):
+    profit, working, flow, goal = chain
+    for report in chain:
+        plan = report["plan"]
+        assert plan["old"] == dict(days=90,revision="shop@1",scope="shop",start=20250101)
+        assert plan["new"] == dict(days=90,revision=revision,scope="shop",start=20250401)
+        assert plan["analysis"]["assumptions"]["currency"] == "EUR"
+    profit_inputs = [revision+"/"+row+"/"+key for key in ["revenue","variable"] for row in "AB"]
+    profit_inputs.append(revision+"/total/fixed")
+    balances = lambda rev: [rev+"/total/"+k for k in ("receivables","inventory","payables")]
+    outlays = [revision+"/total/"+k for k in ("depreciation","taxes","capex")]
+    assert inputs(profit,"newProfit") == inputs(flow,"operatingProfit") == profit_inputs
+    assert inputs(working,"newCapital") == inputs(flow,"closingCapital") == balances(revision)
+    assert inputs(working,"oldCapital") == inputs(flow,"openingCapital") == balances("shop@1")
+    sources = balances("shop@1")+profit_inputs+balances(revision)+outlays
+    assert inputs(flow,"freeCash") == inputs(goal,"freeCash") == inputs(goal,"lastDay") == sources
+    gross = sum(r1)-sum(c1)-fixed
+    tied = 47+35-payable
+    net = gross+6-4-(tied-(14+21-14))-12
+    a,b,c,d = map(metrics,chain)
+    assert a["newProfit"] == c["operatingProfit"] == gross
+    assert b["newCapital"] == c["closingCapital"] == tied
+    assert c["freeCash"] == d["freeCash"] == net
+    assert d["continuousLimit"] == (net+47)/daily
+    ok = [day for day in range(91) if net+47 >= daily*day]
+    assert d["lastDay"] == max(ok) == d["nextDay"]-1
+    assert d["lastCash"] == net+47-daily*max(ok)
+    assert d["nextCash"] == net+47-daily*(max(ok)+1)
+    for result in (a,b,c,d):
+        assert all(v == 0 for k,v in result.items() if k.endswith("Residual"))
+
+main = [reports[i] for i in [1,2,4,5]]
+check_chain(main,"shop@2",24,21)
+assert metrics(reports[8])["populationDelta"] == basket["populationDelta"]
+assert inputs(reports[8],"entry") == ["alternate@2/E/units","alternate@2/E/revenue"]
+assert inputs(reports[6],"entry") == ["range@2/D/units","range@2/D/revenue"]
+assert [reports[i]["plan"]["new"]["scope"] for i in [3,6,7]] == ["cycle","range","visits"]
+
+for start,role,fixed,payable in [(9,"fixed",25,21),(13,"payables",24,22)]:
+    batch = reports[start:start+4]
+    rev = "shop@2-"+role
+    check_chain([v["report"] for v in batch],rev,fixed,payable)
+    for i,(before,impact) in enumerate(zip(main,batch)):
+        after = impact["report"]
+        x,y = metrics(before),metrics(after)
+        assert x.keys() == y.keys()
+        assert impact["source"] == rev+"/total/"+role
+        assert impact["dependent"] == [k for k in x if "shop@2/total/"+role in inputs(before,k)]
+        assert impact["unaffected"] == [k for k in x if k not in impact["dependent"]]
+        assert impact["changed"] == [k for k in x if x[k] != y[k]]
+        assert set(impact["changed"]) <= set(impact["dependent"])
+        if (role,i) in [("fixed",1),("payables",0)]:
+            assert not impact["dependent"] and x == y
+        elif i >= 2:
+            assert "freeCash" in impact["changed"]
+        else:
+            assert impact["changed"]
+        for k in ["newRevenue","newContribution","activity","observedDSO"]:
+            assert k not in impact["changed"]
+
+near = metrics(reports[-1])
+threshold = F(11,100)
+assert near["minimumFreeCash"] == threshold and near["lastSlack"] == F(1,900)
+assert near["lastDay"] == 10 and near["lastCash"] == F(1,9)
+assert free+47-10*round(daily,2) < threshold <= free+47-10*daily
+
+for report in reports[1:]:
+    report = report.get("report",report)
+    plan = report["plan"]
+    for entry in report["results"]:
+        d = entry["display"]
+        assert d["method"] == plan["analysis"]["method"]
+        key = d["id"]
+        if plan["tool"] == "rateMix":
+            unit = "%" if key.startswith(("old","new")) else "pp"
+        elif key.endswith("Margin") or "Share." in key or key.endswith("Growth"):
+            unit = "%"
+        elif key.endswith(("DSO","DIO","DPO","Cycle","Day")) or key == "continuousLimit":
+            unit = "days"
+        else:
+            unit = "EUR"
+        assert d["unit"] == unit, (key,unit)
+        assert d["operations"] <= report["operations"]
+        for ref in d["inputs"]:
+            rev,row,role = ref.split("/")
+            assert rev in [plan["old"]["revision"],plan["new"]["revision"]]
+            assert any(rev+"/"+r+"/"+role in plan["analysis"]["coordinates"] for r in (row,"*"))
+
+def fraction(report, key):
+    entry = next(e for e in report["results"] if e["display"]["id"] == key)
+    return F(int(entry["fraction"]["numerator"]),int(entry["fraction"]["denominator"]))
+
+assert [fraction(reports[0],k) for k in ("volume","mix","price","residual")] == [28,32,-12,0]
+print(json.dumps(dict(ok=True, reports=len(reports), tools=sorted({r["plan"]["tool"] for r in reports[1:8]}),
+                      revenue=[140,188], profit=[profit0,profit1], operatingCash=operating, freeCash=free,
+                      lastDay=int(target["lastDay"]), cashAtBoundary=[str(target[k]) for k in ("lastCash","nextCash")],
+                      revision=sys.argv[1] if len(sys.argv)>1 else "unrecorded"),sort_keys=True))

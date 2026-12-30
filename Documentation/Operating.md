@@ -40,8 +40,8 @@ swift run --package-path Verification/Operating Operating | python3 Verification
 
 ## Explicit tool grants
 
-The first supported `OperatingTool` is `profit`. Use a separate version 2
-envelope. The same byte, duplicate-key, nesting and member limits as
+The separate version 2 envelope supports `profit`, `workingCapital`,
+`cashFlow`, `collectionTarget`, `assortment` and `rateMix`. The same byte, duplicate-key, nesting and member limits as
 [tool-v1](ToolAdapter.md#request-boundary) apply. A valid example follows.
 
 ```json
@@ -162,3 +162,58 @@ The visits example moves from 26% through 74% to 64%. Both groups lose
 change in every group opposite the pooled change, using exact signs.
 Ties and mixed changes have separate status values. These calculations
 describe observed changes without establishing causality or significance.
+
+## Standalone acceptance
+
+Run from the root of a Git checkout with Swift 6.2 or newer and Python 3.10+
+with assertions enabled. Both SwiftPM products are local. Python uses
+only its standard library. The check runs offline.
+
+```sh
+bash Verification/Operating/check.sh
+```
+
+Expect a zero exit status and JSON containing `"ok": true`, the Git revision,
+all six operation IDs, 18 records and the key numbers below. An uncommitted
+change in the client or package adds a dirty suffix. Failure produces
+`"ok": false` and a nonzero exit. The check compares debug and release
+output byte for byte. Inspect `.build/operating-debug.jsonl` for the
+ordered cells, fractions and plans. Records contain the original exact
+bridge, profit, capital, separate cycle, cash, target, two population
+analyses, alternate assortment, eight impacts and one tight cash target.
+
+The host binds a single shop snapshot to two 90-day periods starting
+2025-01-01 and 2025-04-01. All sales are on credit. Variable costs equal
+COGS. Credit purchases are 84 and 154 EUR. Current fixed cost includes
+6 EUR depreciation. Read each stage from that same catalog and authorize
+it independently. A later plan recomputes its inputs from the approved
+source cells. No report or displayed subtotal becomes a new input.
+
+| Current observation | Profit | Net capital | Operating cash | Free cash | Last day at zero |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed 24 and payables 21 | 24 | 61 | −14 | −26 | 10 |
+| Only fixed changes to 25 | 23 | 61 | −15 | −27 | 9 |
+| Only payables change to 22 | 24 | 60 | −13 | −25 | 10 |
+
+Amounts are EUR. In the first row, opening capital is 21. The 40 increase
+absorbs more than the 26 from profit plus depreciation less paid taxes.
+Cash capex takes another 12. The zero target gives 945/94 days, with
+1/9 EUR left at 10 days and −89/45 at 11. For a minimum of 0.11 EUR,
+10 days still works by 1/900 EUR. Rounding daily sales of 188/90 to
+2.09 first would leave only 0.10 EUR and reject that day.
+
+Each impact has a separate current revision. Compare `source`, `dependent`,
+`changed` and `unaffected`. A residual can depend on a changed source and
+remain zero. Only the revision prefix changes on unrelated current cells.
+The host checks the original ordered paths after mapping that prefix.
+For example, the fixed cost at `shop@2/total/fixed` reaches operating profit,
+free cash and the target. Capital has no dependency on that cell.
+Separate scopes isolate the cycle, range, alternate range and visit cases.
+
+The client checks both request forms against direct evaluation. Denied
+grants, incorrect periods or scopes, invalid frames and insufficient
+budgets must stop before resolution. Malformed or stale observations and
+a seventeenth product fail after one resolution. The independent Python
+checks derive the controls from raw observations and enumerate days 0–90.
+Local qualification used macOS arm64 with Apple Swift 6.4.2 in Swift 6
+mode. Native Linux, iOS and the Swift 6.2 compiler remain separate checks.
