@@ -31,6 +31,8 @@ public enum OperatingMethod: Sendable {
 
     case collectionTarget(OperatingSource, minimum: String, lower: Int, upper: Int)
 
+    case assortment(oldIDs: [String], newIDs: [String], complete: Bool)
+
     func specification() throws -> StudySpec {
         switch self {
         case .workingCapital(let source, let purchases):
@@ -47,6 +49,16 @@ public enum OperatingMethod: Sendable {
             guard (0...366).contains(lower), (lower...366).contains(upper) else { throw AnalysisError.invalidPlan }
             _ = try ExactScalar(minimum)
             return targetSpecification(source,minimum,lower,upper)
+        case .assortment(let old, let new, let complete):
+            guard old.count <= 16, new.count <= 16 else { throw AnalysisError.workLimit }
+            guard complete, !old.isEmpty, !new.isEmpty,
+                  (old + new).allSatisfy(CalculationRequest.validIdentifier),
+                  Set(old).count == old.count, Set(new).count == new.count else { throw AnalysisError.invalidPlan }
+            let roles = ["units","revenue"]
+            return StudySpec("assortment", roles, roles, columns:Set(roles),
+                             notes:["coverage":"complete", "order":"volume,mix,price,entry,exit",
+                                    "oldIDs":old.joined(separator:","), "newIDs":new.joined(separator:","),
+                                    "price":"nonnegative revenue / positive comparable units on matched rows"])
         case .profit:
             let roles = ["units","revenue","variable","fixed"]
             return StudySpec("profit", roles, roles, columns: ["units","revenue","variable"],
@@ -130,6 +142,7 @@ public struct OperatingStudy: Sendable {
         case .cashFlow(let source): _ = try book.cash(source)
         case .collectionTarget(let source, let minimum, let lower, let upper):
             try book.target(source,minimum,lower,upper)
+        case .assortment(let old, let new, _): try book.assortment(old,new)
         case .profit: try book.profit()
         }
         return book.report
