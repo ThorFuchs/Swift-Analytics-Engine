@@ -84,3 +84,7 @@ See the [contract and corpus checks](Documentation/AgentDeveloperKit.md),
 [request schema](Schema/calc-v1.schema.json) and
 [arithmetic probe](Documentation/ScalarBackend.md). This is an unversioned
 development snapshot.
+
+## Typed analyses
+
+- [CAL05 · Add typed comparisons with explicit bases and per-result work](Documentation/BusinessMetrics.md)
