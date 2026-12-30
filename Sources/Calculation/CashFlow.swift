@@ -18,25 +18,37 @@ extension OperatingBook {
     }
 
     /// The current profit and capital are always computed in this ledger.
-    @discardableResult
-    func cash(_ source: OperatingSource) throws -> Amount {
+    struct Cash {
+        let free, opening, beforeCapital, capex: Amount
+        let sales: Amount?
+    }
+
+    func cash(_ source: OperatingSource, target: Bool = false) throws -> Cash {
+        var sales: Amount?
         let profit, opening, closing: Amount
         switch source {
         case .products:
             let current = try trading(plan.new,ids(plan.new,"units"))
             profit = current.profit
+            sales = current.revenue
             opening = try net(balances(plan.old))
             closing = try net(balances(plan.new))
         case .reported:
             profit = try scalar(plan.new,"profit")
             opening = try scalar(plan.old,"capital")
-            closing = try scalar(plan.new,"capital")
+            if target {
+                closing = try net(balances(plan.new))
+                sales = try outlay("creditSales")
+            } else {
+                closing = try scalar(plan.new,"capital")
+            }
         }
         let depreciation = try outlay("depreciation")
         let taxes = try outlay("taxes"), capex = try outlay("capex")
         let movement = try opening - closing
         let taxEffect = try zero - taxes, investment = try zero - capex
-        let operating = try profit + depreciation - taxes - (closing - opening)
+        let before = try profit + depreciation - taxes
+        let operating = try before - (closing - opening)
         let free = try operating - capex
         for (id, amount) in [("operatingProfit",profit),("depreciation",depreciation),
                              ("cashTaxes",taxEffect),("openingCapital",opening),("closingCapital",closing),
@@ -46,6 +58,6 @@ extension OperatingBook {
         }
         try reconcile("operatingResidual",operating,[profit,depreciation,taxEffect,movement])
         try reconcile("freeResidual",free,[profit,depreciation,taxEffect,movement,investment])
-        return free
+        return Cash(free:free, opening:opening, beforeCapital:before, capex:capex, sales:sales)
     }
 }

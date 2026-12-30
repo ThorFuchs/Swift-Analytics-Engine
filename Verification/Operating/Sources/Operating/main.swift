@@ -67,3 +67,10 @@ let cashHost = Host(name:.cashFlow, scope:"shop", columns:[], scalars:balances,
 let paid = closing.merging(["depreciation":total("6"),"taxes":total("4"),"capex":total("12")]) { a,_ in a }
 let cash = try cashHost.check(.cashFlow(.products), shop(paid))
 try output(cash)
+
+let targetHost = Host(name:.collectionTarget, scope:"shop", columns:[], scalars:balances,
+                      currentOnly:cashHost.currentOnly, currentColumns:cashHost.currentColumns, edited:"receivables",
+                      options:#","options":{"source":"products","minimum":"0","lower":0,"upper":90}"#)
+let targetMethod = OperatingMethod.collectionTarget(.products, minimum:"0", lower:0, upper:90)
+let target = try targetHost.check(targetMethod, shop(paid))
+try output(target)
