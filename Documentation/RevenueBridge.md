@@ -43,3 +43,5 @@ Run from the repository root.
 ```sh
 swift run --package-path Verification/Analysis Example bridge
 ```
+
+Use the [exact report](ExactBridge.md) to retain reduced fractions alongside display values.

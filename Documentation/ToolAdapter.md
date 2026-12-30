@@ -145,3 +145,5 @@ swift test -c release
 swift run --package-path Verification/Tool ToolExample < Verification/Tool/requests.jsonl
 PYTHONPATH=.build/schema-check python3 Verification/Tool/check.py
 ```
+
+See the [opt-in exact bridge report](ExactBridge.md) for controlled rational disclosure.

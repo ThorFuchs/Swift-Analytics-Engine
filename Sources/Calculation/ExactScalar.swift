@@ -232,3 +232,46 @@ extension ExactScalar {
         return try Self(isNegative, r + r >= denominator ? q + .one : q, factor)
     }
 }
+
+/// Canonical base-ten integers for an exact rational. No permissive JSON decoder.
+public struct CanonicalFraction: Sendable, Equatable, Encodable {
+    public let numerator: String
+    public let denominator: String
+
+    fileprivate init(reducedNumerator: String, positiveDenominator: String) {
+        numerator = reducedNumerator
+        denominator = positiveDenominator
+    }
+
+    /// Check a supplied representation without silently reducing or normalizing it.
+    public init(numerator: String, denominator: String) throws(CalculationError) {
+        self = try ExactScalar.validated(numerator, denominator).canonical
+    }
+
+    /// Validate the complete display claim against the fraction, including padding.
+    public func validate(value: String, scale: Int, precision: CalculationPrecision) throws(CalculationError) {
+        guard (0...12).contains(scale) else { throw .roundingPolicy }
+        guard value.utf8.prefix(131).count <= 130 else { throw .outputLimit }
+        let expected = try ExactScalar.validated(numerator, denominator).display(scale: scale)
+        guard expected.0 == value, expected.1 == precision else { throw .invalidDecimal }
+    }
+}
+
+extension ExactScalar {
+    var canonical: CanonicalFraction {
+        CanonicalFraction(reducedNumerator: (isNegative ? "-" : "") + numerator.text,
+                          positiveDenominator: denominator.text)
+    }
+
+    fileprivate static func validated(_ n: String, _ d: String) throws(CalculationError) -> Self {
+        let negative = n.utf8.first == 45
+        let digits = n.utf8.dropFirst(negative ? 1 : 0)
+        guard digits.prefix(1025).count <= 1024, d.utf8.prefix(1025).count <= 1024 else { throw .numericLimit }
+        guard !digits.isEmpty, !d.isEmpty, digits.allSatisfy({ (48...57).contains($0) }),
+              d.utf8.allSatisfy({ (48...57).contains($0) }) else { throw .invalidDecimal }
+        let number = try Self(negative, Magnitude(String(decoding: digits, as: UTF8.self)), Magnitude(d))
+        let reduced = number.canonical
+        guard reduced.numerator == n, reduced.denominator == d else { throw .invalidDecimal }
+        return number
+    }
+}

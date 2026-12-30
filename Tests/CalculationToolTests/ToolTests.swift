@@ -219,3 +219,38 @@ private func expectFailure(_ stage: ToolFailure.Stage, _ code: String, _ body: (
         _ = try approve.evaluate(.init(columns: ["rates@2": ["bp": .init(unit: "pp", rows: [.init("A", decimal: "70")])]]))
     }
 }
+
+@Test func exactBridgeRequiresTheSameHostGrantsAndWork() throws {
+    let refs = ["q0", "q1", "p0", "p1"].map { InputReference(ref: "sales@1", column: $0) }
+    let request = ToolRequest.bridge(.init(oldUnits: refs[0], newUnits: refs[1],
+                                           oldPrice: refs[2], newPrice: refs[3], currency: "EUR"))
+    for (policy, code) in [
+        (ToolPolicy(tools: [], readable: Set(refs)), "toolDenied"),
+        (ToolPolicy(tools: [.bridge], readable: Set(refs.dropLast())), "inputDenied"),
+        (ToolPolicy(tools: [.bridge], readable: Set(refs), maxCells: 127), "workLimit"),
+        (ToolPolicy(tools: [.bridge], readable: Set(refs), maxOperations: 767), "workLimit")
+    ] {
+        expectFailure(.authorization, code) { _ = try request.authorizeExactBridge(policy) }
+        expectFailure(.authorization, code) { _ = try request.authorize(policy) }
+    }
+    let policy = ToolPolicy(tools: [.bridge], readable: Set(refs), maxCells: 128, maxOperations: 768)
+    let approved = try request.authorizeExactBridge(policy)
+    #expect(approved.plan.references == refs)
+    expectFailure(.evaluation, "inputDenied") { _ = try approved.evaluate(.init(columns: [:])) }
+    expectFailure(.authorization, "toolDenied") {
+        _ = try ToolRequest.decode(comparison.utf8).authorizeExactBridge(policy)
+    }
+    expectFailure(.decode, "invalidRequest") {
+        _ = try ToolRequest.decode(#"{"version":1,"tool":"bridge","arguments":{},"exact":true}"#.utf8)
+    }
+    func evaluate(_ a: String) throws -> ExactBridgeReport {
+        let q = CalculationSnapshot.Column(rows: [.init("A", decimal: "2"), .init("B", decimal: "1")])
+        let p = CalculationSnapshot.Column(unit: "EUR", rows: [.init("A", decimal: a), .init("B", decimal: "4")])
+        return try approved.evaluate(.init(columns: ["sales@1": ["q0": q, "q1": q, "p0": p, "p1": p]]))
+    }
+    let mean = try #require(evaluate("3")["oldAverage"])
+    #expect(mean.fraction?.numerator == "10" && mean.fraction?.denominator == "3")
+    #expect(mean.display.value == "3.33" && mean.display.precision == .rounded)
+    #expect(mean.display.inputs == ["sales@1/A/q0", "sales@1/B/q0", "sales@1/A/p0", "sales@1/B/p0"])
+    expectFailure(.evaluation, "invalidDecimal") { _ = try evaluate(String(repeating: "1", count: 25)) }
+}

@@ -13,7 +13,7 @@ public struct RevenueBridge: Sendable {
 
     public func requirements() throws -> AnalysisPlan {
         guard columns.allSatisfy({ $0.row == nil && $0.ref == columns[0].ref }),
-              currency.utf8.count == 3, currency.utf8.allSatisfy({ (65...90).contains($0) })
+              currency.utf8.prefix(4).count == 3, currency.utf8.allSatisfy({ (65...90).contains($0) })
         else { throw AnalysisError.incompatibleBasis }
         return try AnalysisPlan("volume-mix-price.v1", columns,
                                 ["sum", "weightedMean", "multiply", "subtract", "divide", "reconcile"],
@@ -23,7 +23,18 @@ public struct RevenueBridge: Sendable {
     }
 
     public func evaluate(_ snapshot: CalculationSnapshot) throws -> AnalysisReport {
-        let run = try AnalysisRun(requirements())
+        try calculate(snapshot, exact: false).report
+    }
+
+    public func evaluateExact(_ snapshot: CalculationSnapshot) throws -> ExactBridgeReport {
+        let run = try calculate(snapshot, exact: true)
+        let report = run.report
+        return ExactBridgeReport(plan: report.plan, results: run.bridgeResults, inputUnits: report.inputUnits,
+                                 cells: report.cells, operations: report.operations)
+    }
+
+    private func calculate(_ snapshot: CalculationSnapshot, exact: Bool) throws -> AnalysisRun {
+        let run = try AnalysisRun(requirements(), captureBridge: exact)
         let ids = try snapshot.selection(columns[0]).rows.map(\.id)
         guard ids.count <= 32 else { throw AnalysisError.workLimit }
         let q0 = try run.read(snapshot, columns[0], unit: "1", rows: ids)
@@ -82,6 +93,6 @@ public struct RevenueBridge: Sendable {
                 }
             }
         }
-        return run.report
+        return run
     }
 }

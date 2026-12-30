@@ -79,7 +79,13 @@ final class AnalysisRun {
     private(set) var steps = 0
     private var results: [Metric] = []
 
-    init(_ plan: AnalysisPlan) { self.plan = plan }
+    private let captureBridge: Bool
+    private(set) var bridgeResults: [BridgeMetric] = []
+
+    init(_ plan: AnalysisPlan, captureBridge: Bool = false) {
+        self.plan = plan
+        self.captureBridge = captureBridge
+    }
 
     func charge() throws -> Int {
         guard steps < plan.maxOperations else { throw AnalysisError.workLimit }
@@ -117,9 +123,11 @@ final class AnalysisRun {
         let formatted = try undefined == nil ? amount.number.display(scale: places) : nil
         var seen = Set<String>()
         let inputs = amount.reads.sorted().map { keys[$0] }.filter { seen.insert($0).inserted }
-        results.append(Metric(id: id, method: plan.method, value: formatted?.0, undefined: undefined,
+        let metric = Metric(id: id, method: plan.method, value: formatted?.0, undefined: undefined,
                               unit: unit, scale: places, precision: formatted?.1, inputs: inputs,
-                              cells: amount.reads.count, operations: amount.steps.count, assumptions: notes))
+                              cells: amount.reads.count, operations: amount.steps.count, assumptions: notes)
+        results.append(metric)
+        if captureBridge { bridgeResults.append(BridgeMetric(metric, number: amount.number)) }
     }
 
     func growth(_ id: String, _ current: Amount, _ base: Amount) throws {
