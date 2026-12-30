@@ -74,3 +74,21 @@ let targetHost = Host(name:.collectionTarget, scope:"shop", columns:[], scalars:
 let targetMethod = OperatingMethod.collectionTarget(.products, minimum:"0", lower:0, upper:90)
 let target = try targetHost.check(targetMethod, shop(paid))
 try output(target)
+
+func assortmentCase(_ incoming: String) throws -> OperatingReport {
+    let host = Host(name:.assortment, scope:"range",columns:["units","revenue"],scalars:[],
+                    options:#","options":{"oldIDs":["A","B","C"],"newIDs":["A","B","\#(incoming)"],"coverage":"complete"}"#)
+    func add(_ table: Table, _ id: String, _ q: String, _ r: String) -> Table {
+        var result = Table()
+        for (role,value) in [("units",q),("revenue",r)] {
+            let col = table[role]!
+            result[role] = .init(unit:col.unit, rows:[.init(id,decimal:value)] + col.rows)
+        }
+        return result
+    }
+    let snapshot = CalculationSnapshot(columns:["range@1":add(prior,"C","2","12"),
+                                                "range@2":add(current,incoming,"3","18")])
+    return try host.check(.assortment(oldIDs:["A","B","C"],newIDs:["A","B",incoming],complete:true),snapshot)
+}
+let rangeReport = try assortmentCase("D")
+try output(rangeReport)

@@ -154,3 +154,56 @@ private func targetStudy(_ profit: String, _ sales: String, _ lower: Int, _ uppe
     }
     _ = try targetStudy("1","90",366,366)
 }
+
+@Test func assortmentDistinguishesAbsenceFromObservation() throws {
+    let a = ["units":column(["2","1"],ids:["C","A"]), "revenue":column(["8","12"],"EUR",ids:["A","C"])]
+    var b = ["units":column(["1","3"],ids:["A","D"]), "revenue":column(["0","9"],"EUR",ids:["D","A"])]
+    let s = study(.assortment(oldIDs:["A","C"],newIDs:["D","A"],complete:true))
+    let r = try s.evaluate(periods(a,b))
+    #expect(value(r,"price") == "1/1" && value(r,"exit") == "-12/1" && value(r,"entry") == "0/1")
+    #expect(r["membership.D"]?.display.inputs == ["trial@2/D/units","trial@2/D/revenue"])
+    #expect(r["unitChange.D"] == nil && value(r,"populationResidual") == "0/1")
+    let legacy = RevenueBridge(oldUnits:.init(ref:"trial@1",column:"units"), newUnits:.init(ref:"trial@2",column:"units"),
+                               oldRevenue:.init(ref:"trial@1",column:"revenue"), newRevenue:.init(ref:"trial@2",column:"revenue"),
+                               currency:"EUR")
+    #expect(throws: CalculationError.alignment) { try legacy.evaluateExact(periods(a,b)) }
+    #expect(throws: CalculationError.alignment) { try s.evaluate(periods(a,a)) }
+    #expect(throws: CalculationError.inputDenied) { try s.evaluate(periods(a,[:])) }
+    b["revenue"] = column([nil,"9"],"EUR",ids:["D","A"])
+    #expect(throws: CalculationError.missingValue) { try s.evaluate(periods(a,b)) }
+    b["revenue"] = column(["-1","9"],"EUR",ids:["D","A"])
+    #expect(throws: AnalysisError.domain) { try s.evaluate(periods(a,b)) }
+    b["revenue"] = column(["0","9"],"USD",ids:["D","A"])
+    #expect(throws: CalculationError.unitMismatch) { try s.evaluate(periods(a,b)) }
+    b["revenue"] = column(["0","9"],"EUR",ids:["D","A"])
+    b["units"] = column(["0","1"],ids:["D","A"])
+    #expect(throws: AnalysisError.domain) { try s.evaluate(periods(a,b)) }
+}
+
+@Test func declaredPopulationAndOverlapLimits() throws {
+    func basket(_ id: String) -> OperatingTable {
+        ["units":column(["3"],ids:[id]), "revenue":column(["7"],"EUR",ids:[id])]
+    }
+    func changed(_ id: String) throws -> OperatingReport {
+        try study(.assortment(oldIDs:["A"],newIDs:[id],complete:true)).evaluate(periods(basket("A"),basket(id)))
+    }
+    let b = try changed("B"), c = try changed("C")
+    #expect(value(b,"populationDelta") == value(c,"populationDelta"))
+    #expect(b["entry"]?.display.inputs != c["entry"]?.display.inputs)
+    #expect(b["mix"]?.display.undefined == .insufficientSample && value(b,"populationResidual") == "0/1")
+    for names in [[], ["A","A"], ["A,other"]] {
+        #expect(throws: AnalysisError.invalidPlan) {
+            try study(.assortment(oldIDs:names,newIDs:["A"],complete:true)).requirements()
+        }
+    }
+    #expect(throws: AnalysisError.invalidPlan) {
+        try study(.assortment(oldIDs:["A"],newIDs:["B"],complete:false)).requirements()
+    }
+    let ids = (0..<16).map { "r" + String($0) }, counts = Array(repeating:"1",count:16)
+    let full = ["units":column(counts),"revenue":column(counts,"EUR")]
+    let r = try study(.assortment(oldIDs:ids,newIDs:ids,complete:true)).evaluate(periods(full,full))
+    #expect(r.cells == 64 && value(r,"populationResidual") == "0/1")
+    #expect(throws: AnalysisError.workLimit) {
+        try study(.assortment(oldIDs:ids + ["X"],newIDs:ids,complete:true)).requirements()
+    }
+}

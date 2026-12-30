@@ -125,3 +125,21 @@ all days qualify. Test the lower endpoint if none qualify. Status is
 `bounded`, `all`, `none` or `zeroDriver` when sales give no information.
 Maximum work is 58 reads and 320 steps. A conditional cash boundary
 does not establish operational feasibility.
+
+## Complete assortments
+
+Use `assortment` with `"options":{"oldIDs":["A","B","C"],"newIDs":["A","B","D"],"coverage":"complete"}`.
+Supply the complete ID sets from a trusted catalog (1–16 distinct IDs per period). Each
+units and revenue column must match its declaration, even if stored in a different
+order. Only this method joins by ID. Matched rows use the original exact totals
+bridge in declared old order. The original API still requires identical row order.
+Each membership metric carries its observed quantities and revenues. The plan
+records both declarations as evidence of absence. No price is inferred for an
+absent row. Positive quantities with observed zero revenue are valid. Missing
+observations, returns and nonpositive quantities fail.
+
+In the separate range example, C exits with 12 and D enters with 18.
+Comparable sales change by 28 + 32 − 12. Complete revenue moves from 152 to
+206, a change of 54 including entry and exit. With no overlap, comparable
+effects and residual are unavailable (`noOverlap`). The population still
+reconciles from observed entries and exits alone.

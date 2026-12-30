@@ -1,6 +1,6 @@
 /// Old and new measures must describe the same ordered set of products.
 public struct RevenueBridge: Sendable {
-    private enum Basis { case prices, revenues }
+    enum Basis { case prices, revenues }
     private let basis: Basis
     let columns: [InputReference]
     let currency: String
@@ -67,6 +67,14 @@ public struct RevenueBridge: Sendable {
         let q1 = try run.read(snapshot, columns[1], unit: "1", rows: ids)
         let oldMoney = try run.read(snapshot, columns[2], unit: currency, rows: ids)
         let newMoney = try run.read(snapshot, columns[3], unit: currency, rows: ids)
+        _ = try Self.decompose(run, ids, currency, q0, q1, oldMoney, newMoney, basis)
+        return run
+    }
+
+    // Aligned, nonempty rows only. Share the caller's exact ledger and work budget.
+    static func decompose(_ run: AnalysisRun, _ ids: [String], _ currency: String,
+                          _ q0: [Amount], _ q1: [Amount], _ oldMoney: [Amount], _ newMoney: [Amount],
+                          _ basis: Basis) throws -> [Amount] {
         let n0 = try run.sum(q0), n1 = try run.sum(q1)
         guard !n0.number.isZero, !n1.number.isZero, !(q0 + q1).contains(where: { $0.number.isNegative })
         else { throw CalculationError.invalidWeights }
@@ -131,6 +139,6 @@ public struct RevenueBridge: Sendable {
                 }
             }
         }
-        return run
+        return [volume, mix, price]
     }
 }

@@ -80,3 +80,11 @@ eligible = [i for i in range(91) if free + 47 - i*daily >= 0]
 assert target["lastDay"] == max(eligible) == 10
 assert target["observedDSO"] == F(45,2) and target["continuousLimit"] == F(945,94)
 assert (target["lastCash"], target["nextCash"]) == (F(1,9),-F(89,45))
+
+basket = metrics(reports[6])
+assert [basket[k] for k in ["oldTotal","newTotal"]] == [sum(r0)+12,sum(r1)+18]
+basket_effects = [basket[k] for k in ["volume","mix","price","entry","exit"]]
+assert basket_effects == [28,32,-12,18,-12]
+assert sum(basket_effects) == basket["newTotal"]-basket["oldTotal"] == basket["populationDelta"] == 54
+assert basket["residual"] == basket["populationResidual"] == 0
+assert [basket["membership."+k] for k in "ABCD"] == [-16,64,-12,18]

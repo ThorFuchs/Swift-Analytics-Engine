@@ -239,6 +239,11 @@ extension OperatingToolRequest {
                 guard let source = try OperatingSource(rawValue:f.text("source")) else { throw invalid }
                 method = try .collectionTarget(source, minimum:f.text("minimum"),
                                                lower:f.required("lower").integer(), upper:f.required("upper").integer())
+            case .assortment:
+                let f = try args.required("options").fields(["oldIDs","newIDs","coverage"])
+                guard try f.text("coverage") == "complete" else { throw invalid }
+                method = try .assortment(oldIDs:f.required("oldIDs").items().map { try $0.string() },
+                                         newIDs:f.required("newIDs").items().map { try $0.string() }, complete:true)
             case .profit:
                 guard args["options"] == nil else { throw invalid }
                 method = .profit
