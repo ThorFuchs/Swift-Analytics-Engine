@@ -11,12 +11,24 @@ changes and net present value. It has no package dependencies and performs no
 I/O. The caller supplies immutable cells or ordered columns.
 
 The separate [CalculationTool adapter](Documentation/ToolAdapter.md)
-accepts structured requests for all eight typed analyses. It lets a host
+accepts structured requests for eight tool-v1 analyses. It lets a host
 check exact references, overrides and work limits before resolving data.
 
 ```sh
 head -n 1 Verification/Tool/requests.jsonl | swift run --package-path Verification/Tool ToolExample --plan
 head -n 1 Verification/Tool/requests.jsonl | swift run --package-path Verification/Tool ToolExample
+```
+
+## From revenue to free cash
+
+The [operating analyses](Documentation/Operating.md) add six separately
+authorized operations in a version 2 envelope. Run the independent
+[standalone case](Documentation/Operating.md#standalone-acceptance) to trace
+how revenue can rise by 48 EUR while profit falls by 12 EUR and free cash
+reaches −26 EUR.
+
+```sh
+bash Verification/Operating/check.sh
 ```
 
 ## Evaluate original JSON bytes

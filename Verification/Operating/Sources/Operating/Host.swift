@@ -11,15 +11,16 @@ struct Host {
     var currentColumns: [String] = []
     var edited: String? = nil
     var options: String = ""
+    var currentSuffix = "2"
 
     var old: OperatingPeriod { .init(scope + "@1", scope: scope, start: 20250101, days: 90) }
-    var new: OperatingPeriod { .init(scope + "@2", scope: scope, start: 20250401, days: 90) }
+    var new: OperatingPeriod { .init(scope + "@" + currentSuffix, scope: scope, start: 20250401, days: 90) }
 
     var frame: String {
         """
         {"version":2,"tool":"\(name.rawValue)","arguments":{
           "old":{"revision":"\(scope)@1","scope":"\(scope)","start":20250101,"days":90},
-          "new":{"revision":"\(scope)@2","scope":"\(scope)","start":20250401,"days":90},
+          "new":{"revision":"\(new.revision)","scope":"\(scope)","start":20250401,"days":90},
           "currency":"EUR"\(options)}}
         """
     }
@@ -70,20 +71,23 @@ struct Host {
         let preview = try encoder.encode(plan)
         let decoded = try encoder.encode(wire.requirements())
         precondition(preview == decoded && Set(plan.analysis.references) == reads && Set(plan.editable) == edits)
-        let direct = try study.evaluate(data)
-        let expected = try encoder.encode(direct)
+        var delivered: OperatingReport?
         for request in [typed, wire] {
             var calls = 0
-            let bytes = try encoder.encode(execute(request, policy(), data, &calls))
+            let limits = policy(cells:plan.analysis.maxCells, operations:plan.analysis.maxOperations)
+            let result = try execute(request, limits, data, &calls)
+            let bytes = try encoder.encode(result)
+            let expected = try encoder.encode(study.evaluate(data))
             precondition(calls == 1 && bytes == expected)
-            func reject(_ p: OperatingPolicy, _ code: String, _ stale: Bool = false) throws {
+            delivered = result
+            func reject(_ p: OperatingPolicy, _ code: String, supplied: CalculationSnapshot? = nil) throws {
                 var count = 0
                 do {
-                    _ = try execute(request, p, stale ? .init(columns:[:]) : data, &count)
+                    _ = try execute(request, p, supplied ?? data, &count)
                     fatalError("Expected failure")
                 } catch let failure as ToolFailure {
-                    precondition(count == (stale ? 1 : 0) && failure.code == code)
-                    precondition(failure.stage == (stale ? .evaluation : .authorization))
+                    precondition(count == (supplied != nil ? 1 : 0) && failure.code == code)
+                    precondition(failure.stage == (supplied != nil ? .evaluation : .authorization))
                 }
             }
             try reject(policy(allow:false), "toolDenied")
@@ -92,13 +96,28 @@ struct Host {
             for ref in reads {
                 var grant = reads
                 grant.remove(ref)
+                try reject(policy(read:grant), "inputDenied")
                 grant.insert(.init(ref:ref.ref, column:ref.column, row:ref.row == nil ? "A" : nil))
                 try reject(policy(read:grant), "inputDenied")
             }
-            if !edits.isEmpty { try reject(policy(edit:[]), "overrideDenied") }
-            try reject(policy(), "inputDenied", true)
+            if !edits.isEmpty {
+                try reject(policy(edit:[]), "overrideDenied")
+                try reject(policy(edit:[.init(ref:new.revision,column:"inventory",row:"total")]), "overrideDenied")
+            }
+            for other in [OperatingPeriod(new.revision,scope:"elsewhere",start:new.start,days:new.days),
+                          OperatingPeriod(new.revision,scope:scope,start:new.start,days:new.days+1)] {
+                try reject(.init(allowed:[name],old:old,new:other,currency:"EUR",access:policy().access), "basisDenied")
+            }
+            try reject(policy(), "inputDenied", supplied:.init(columns:[:]))
+            var invalid = data.columns
+            let key = plan.analysis.references[0]
+            let source = invalid[key.ref]![key.column]!
+            invalid[key.ref]![key.column] = .init(unit:source.unit,rows:[.init(source.rows[0].id,decimal:"1e2")])
+            try reject(policy(), "invalidDecimal", supplied:.init(columns:invalid))
         }
-        for bad in [frame.replacingOccurrences(of:"\"tool\"",with:"\"extra\":1,\"tool\""),
+        for bad in [frame.replacingOccurrences(of:#""version":2"#,with:#""version":1"#),
+                    frame.replacingOccurrences(of:#""currency""#,with:#""cashMovement":"1","currency""#),
+                    frame.replacingOccurrences(of:"\"tool\"",with:"\"extra\":1,\"tool\""),
                     frame.replacingOccurrences(of:name.rawValue,with:"unknown"),
                     frame.replacingOccurrences(of:"\"version\"",with:"\"version\":2,\"version\"")] {
             var calls = 0
@@ -109,6 +128,6 @@ struct Host {
                 precondition(failure.stage == .decode && calls == 0)
             }
         }
-        return direct
+        return delivered!
     }
 }
