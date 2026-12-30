@@ -103,6 +103,9 @@ undiscounted. The result retains the cash unit. In case 4 the value is
 
 ## Verification
 
+The [CAL13 tool adapter](ToolAdapter.md) has its own request schema and
+standalone verification client. Its commands extend the checks below.
+
 Numbering follows [examples](../Reference/fixtures/examples.json) then
 [tests](../Reference/fixtures/tests.json), starting at 1. All 33 requests
 run through the external Swift consumer. There are no deferred operations.

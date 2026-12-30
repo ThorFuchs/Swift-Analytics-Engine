@@ -4,10 +4,15 @@ import PackageDescription
 let package = Package(
     name: "Swift-Calculation",
     platforms: [.macOS(.v15), .iOS(.v18)],
-    products: [.library(name: "Calculation", targets: ["Calculation"])],
+    products: [
+        .library(name: "Calculation", targets: ["Calculation"]),
+        .library(name: "CalculationTool", targets: ["CalculationTool"])
+    ],
     targets: [
         .target(name: "Calculation"),
-        .testTarget(name: "CalculationTests", dependencies: ["Calculation"])
+        .target(name: "CalculationTool", dependencies: ["Calculation"]),
+        .testTarget(name: "CalculationTests", dependencies: ["Calculation"]),
+        .testTarget(name: "CalculationToolTests", dependencies: ["CalculationTool", "Calculation"])
     ],
     swiftLanguageModes: [.v6]
 )

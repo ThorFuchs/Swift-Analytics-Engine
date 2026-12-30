@@ -8,7 +8,7 @@ public enum CalculationError: String, Error, Sendable, Encodable {
     case inputDenied, missingValue, invalidUnit, unitMismatch
     case divisionByZero, roundingRequired, numericLimit, outputLimit
 
-    init(_ error: RequestError) {
+    package init(_ error: RequestError) {
         switch error {
         case .invalidDecimal: self = .invalidDecimal
         case .invalidReference: self = .invalidReference
