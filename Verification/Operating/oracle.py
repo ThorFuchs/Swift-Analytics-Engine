@@ -73,3 +73,10 @@ free = operating-12
 assert cash["operatingProfit"] == profit1 and cash["capitalCash"] == w["cashEffect"]
 assert cash["operatingCash"] == operating == -14 and cash["freeCash"] == free == -26
 assert cash["operatingResidual"] == cash["freeResidual"] == 0
+
+target = metrics(reports[5])
+daily = F(sum(r1),90)
+eligible = [i for i in range(91) if free + 47 - i*daily >= 0]
+assert target["lastDay"] == max(eligible) == 10
+assert target["observedDSO"] == F(45,2) and target["continuousLimit"] == F(945,94)
+assert (target["lastCash"], target["nextCash"]) == (F(1,9),-F(89,45))

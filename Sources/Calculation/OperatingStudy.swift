@@ -29,6 +29,8 @@ public enum OperatingMethod: Sendable {
 
     case cashFlow(OperatingSource)
 
+    case collectionTarget(OperatingSource, minimum: String, lower: Int, upper: Int)
+
     func specification() throws -> StudySpec {
         switch self {
         case .workingCapital(let source, let purchases):
@@ -41,6 +43,10 @@ public enum OperatingMethod: Sendable {
                                 "sales":"all revenue on credit for products", "cost":"variable equals COGS for products"])
         case .cashFlow(let source):
             return cashSpecification(source)
+        case .collectionTarget(let source, let minimum, let lower, let upper):
+            guard (0...366).contains(lower), (lower...366).contains(upper) else { throw AnalysisError.invalidPlan }
+            _ = try ExactScalar(minimum)
+            return targetSpecification(source,minimum,lower,upper)
         case .profit:
             let roles = ["units","revenue","variable","fixed"]
             return StudySpec("profit", roles, roles, columns: ["units","revenue","variable"],
@@ -122,6 +128,8 @@ public struct OperatingStudy: Sendable {
         switch method {
         case .workingCapital(let source, let purchases): try book.capital(source, purchases)
         case .cashFlow(let source): _ = try book.cash(source)
+        case .collectionTarget(let source, let minimum, let lower, let upper):
+            try book.target(source,minimum,lower,upper)
         case .profit: try book.profit()
         }
         return book.report

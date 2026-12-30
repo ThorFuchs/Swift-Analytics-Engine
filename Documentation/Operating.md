@@ -105,3 +105,23 @@ Only the prior close supplies opening capital. There is no input for a
 second cash movement. The two signed sums reconcile before display.
 Bounded by 58 cells and 256 operations. Interest, financing, acquisitions
 and other adjustments are excluded. This is a management proxy only.
+
+## One-driver collection target
+
+Use `collectionTarget` with
+`"options":{"source":"products","minimum":"0","lower":0,"upper":90}`.
+The interval contains whole days within 0…366. Grant an edit only on
+current `receivables/total` (coordinate `revision/total/receivables`).
+The request cannot write back. Use cash flow inputs. In reported mode
+replace current net capital with its three components and provide
+`creditSales`. All product revenue is on credit. The host chooses the
+minimum cash assumption, separate from the observed balance.
+
+Remove the observed receivables charge once from free cash. Subtract the
+minimum and divide by daily sales for the exact continuous limit. Floor
+only inside the interval. Independently rebuild closing capital and cash
+at the candidate and the next day, or at the upper and preceding day if
+all days qualify. Test the lower endpoint if none qualify. Status is
+`bounded`, `all`, `none` or `zeroDriver` when sales give no information.
+Maximum work is 58 reads and 320 steps. A conditional cash boundary
+does not establish operational feasibility.

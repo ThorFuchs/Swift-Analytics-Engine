@@ -118,3 +118,39 @@ func cashTable(_ profit: String = "24", _ capital: String = "61", _ capex: Strin
     #expect(throws: AnalysisError.domain) { try evaluate("21","61","-1") }
     #expect(throws: CalculationError.missingValue) { try evaluate("21","61",nil) }
 }
+
+private func targetStudy(_ profit: String, _ sales: String, _ lower: Int, _ upper: Int) throws -> OperatingReport {
+    let a = ["capital":observed("0")]
+    let b = ["profit":observed(profit),"creditSales":observed(sales),"receivables":observed("2"),
+             "inventory":observed("0"),"payables":observed("0"),"depreciation":observed("0"),
+             "taxes":observed("0"),"capex":observed("0")]
+    return try study(.collectionTarget(.reported,minimum:"0",lower:lower,upper:upper)).evaluate(periods(a,b))
+}
+
+@Test func exhaustiveSmallDayWindows() throws {
+    for lo in 0...3 {
+        for hi in lo...4 {
+            for profit in [-1,0,1,2,4,6] {
+                let allowed = (lo...hi).filter { profit * 90 >= $0 * 90 }
+                let r = try targetStudy(String(profit),"90",lo,hi)
+                #expect(value(r,"lastDay") == allowed.last.map { String($0) + "/1" })
+                let state = allowed.isEmpty ? "none" : allowed.count == hi-lo+1 ? "all" : "bounded"
+                #expect(r.status["feasibility"] == state)
+                if allowed.last == 2 { #expect(value(r,"freeCash") == value(r,"lastCash")) }
+            }
+        }
+    }
+}
+
+@Test func shortfallHiddenByRoundingAndZeroSales() throws {
+    let r = try targetStudy("0.999","90",0,2)
+    #expect(r["nextCash"]?.display.value == "0.00")
+    #expect(value(r,"nextCash") == "-1/1000" && value(r,"lastDay") == "0/1")
+    let zero = try targetStudy("1","0",0,90)
+    #expect(zero.status["feasibility"] == "zeroDriver" && zero["lastDay"]?.fraction == nil)
+    #expect(throws: AnalysisError.domain) { try targetStudy("1","-1",0,90) }
+    for (lo,hi) in [(-1,1),(3,2),(0,367),(Int.max,Int.max)] {
+        #expect(throws: AnalysisError.invalidPlan) { try targetStudy("1","90",lo,hi) }
+    }
+    _ = try targetStudy("1","90",366,366)
+}

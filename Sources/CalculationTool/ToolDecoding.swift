@@ -234,6 +234,11 @@ extension OperatingToolRequest {
                 let f = try args.required("options").fields(["source"])
                 guard let source = try OperatingSource(rawValue:f.text("source")) else { throw invalid }
                 method = .cashFlow(source)
+            case .collectionTarget:
+                let f = try args.required("options").fields(["source","minimum","lower","upper"])
+                guard let source = try OperatingSource(rawValue:f.text("source")) else { throw invalid }
+                method = try .collectionTarget(source, minimum:f.text("minimum"),
+                                               lower:f.required("lower").integer(), upper:f.required("upper").integer())
             case .profit:
                 guard args["options"] == nil else { throw invalid }
                 method = .profit
