@@ -224,6 +224,12 @@ extension OperatingToolRequest {
             }
             let method: OperatingMethod
             switch name {
+            case .workingCapital:
+                let f = try args.required("options").fields(["source","purchases"])
+                let purchases = try f.text("purchases")
+                guard let source = try OperatingSource(rawValue:f.text("source")),
+                      ["credit","unavailable"].contains(purchases) else { throw invalid }
+                method = .workingCapital(source, purchases:purchases == "credit")
             case .profit:
                 guard args["options"] == nil else { throw invalid }
                 method = .profit

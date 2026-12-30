@@ -47,3 +47,22 @@ assert [p[k] for k in ["oldProfit","newProfit","profitDelta","profitResidual"]] 
 assert [p[k] for k in ["oldContribution","newContribution","oldRevenue","newRevenue"]] == [56,48,140,188]
 assert [p[k] for k in ["revenueVolume","revenueMix","revenuePrice","revenueResidual"]] == [28,32,-12,0]
 assert p["newProfitMargin"] == F(24*100,188)
+
+def capital(report, old, new, a, b):
+    m = metrics(report)
+    net = lambda x: x[0]+x[1]-x[2]
+    days = lambda x, flow: [F(90*v,f) for v,f in zip(x,flow)]
+    stage = [F(x*y,z) for x,y,z in zip(a,new,old)]
+    assert [m[k] for k in ["oldCapital","capitalStage","newCapital"]] == [net(a),net(stage),net(b)]
+    assert m["activity"] == net(stage)-net(a) and m["daysEffect"] == net(b)-net(stage)
+    assert m["capitalDelta"] == m["activity"]+m["daysEffect"] == -m["cashEffect"]
+    assert m["capitalResidual"] == m["balanceResidual"] == 0
+    for name,x,flow in [("old",a,old),("new",b,new)]:
+        assert m[name+"Cycle"] == net(days(x,flow))
+        assert [m[name+k] for k in ("DSO","DIO","DPO")] == days(x,flow)
+    return m
+
+w = capital(reports[2], [sum(r0),sum(c0),84], [sum(r1),sum(c1),154], [14,21,14], [47,35,21])
+assert (w["capitalStage"],w["activity"],w["daysEffect"]) == (F(422,15),F(107,15),F(493,15))
+cycle = capital(reports[3], [900,540,360], [1080,630,450], [100,120,60],[144,126,90])
+assert (cycle["oldCycle"],cycle["newCycle"],cycle["activity"],cycle["daysEffect"]) == (15,12,25,-5)

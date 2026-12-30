@@ -70,3 +70,24 @@ cannot authorize execution. The caller limits cumulative work, authenticates
 revisions, verifies population completeness and protects the whole result.
 The [standalone host](../Verification/Operating/Sources/Operating/Host.swift)
 counts resolver calls, tests every omitted grant and compares both paths.
+
+## Working capital
+
+Use `workingCapital` with `"options":{"source":"products","purchases":"credit"}`.
+Products use aligned revenue and variable totals as net credit sales and
+COGS (1–16 products). The reported profile instead requires scalar
+`creditSales` and `cogs`. Both require nonnegative closing `receivables`,
+`inventory`, `payables` and credit `purchases` in each period. Explicit
+`"purchases":"unavailable"` omits that role and marks DPO unavailable.
+A missing requested cell is an error. At most 72 reads and 256 steps.
+
+Divide each closing balance by its corresponding daily flow to obtain
+DSO, DIO and DPO. Apply old days to new daily flows for the intermediate
+stage. Activity then days explain net capital, with payables subtracted.
+A zero flow makes the corresponding days and decomposition undefined.
+Direct changes, their residual and opposite cash effect remain available.
+This closing proxy can be sensitive to seasonality and cutoff dates.
+
+In the matched case capital moves 21 → 422/15 → 61 EUR. In the separate
+cycle case days fall from 15 to 12, yet activity adds 25 EUR and shorter
+days release just 5 EUR. Capital rises from 160 to 180 via 185.
