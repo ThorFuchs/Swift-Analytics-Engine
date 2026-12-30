@@ -230,6 +230,10 @@ extension OperatingToolRequest {
                 guard let source = try OperatingSource(rawValue:f.text("source")),
                       ["credit","unavailable"].contains(purchases) else { throw invalid }
                 method = .workingCapital(source, purchases:purchases == "credit")
+            case .cashFlow:
+                let f = try args.required("options").fields(["source"])
+                guard let source = try OperatingSource(rawValue:f.text("source")) else { throw invalid }
+                method = .cashFlow(source)
             case .profit:
                 guard args["options"] == nil else { throw invalid }
                 method = .profit
