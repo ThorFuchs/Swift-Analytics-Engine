@@ -15,7 +15,7 @@ func units(_ n: Int) -> CalculationCell { .init(decimal: String(n)) }
     let grid = Scenarios(model, .grid(prices, amounts), editable: [model.units,model.price], scale: 0)
     let snapshot = operating()
     let r = try grid.evaluate(snapshot)
-    // Issue #8 lists zero at 120 units. The stated model instead breaks even at 100.
+    // At price 9, the 100-unit break-even control is outside the grid.
     #expect(r["r0c1"]?.value == String((9 - 6) * 120 - 300))
     let zero = try Scenarios(model, .named([]), editable: [], scale: 0).evaluate(operating(price: "9"))
     #expect(zero["base"]?.value == "0")

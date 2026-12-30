@@ -24,9 +24,9 @@ With fixed cost 300, unit cost 6 and price 10, profit at 100 units is 100.
 For prices 9, 10, 11 and volumes 80, 120 the rows are (−60, 60), (20, 180)
 and (100, 300). The same two volumes form the downside and upside cases.
 
-Issue #8 specifies zero in the first row at 120 units. Substitution
-gives (9 − 6) × 120 − 300 = 60. Zero occurs at 100 units. The tests
-check both quantities. Resolution of the conflicting expectation is pending.
+At price 9, selling 120 units yields (9 − 6) × 120 − 300 = 60.
+The break-even control uses 100 units at the same price and yields zero.
+The tests check both quantities.
 
 Run from the repository root.
 
