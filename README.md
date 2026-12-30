@@ -93,3 +93,4 @@ development snapshot.
 - [CAL08 · Solve linear targets and verify discrete thresholds](Documentation/Targets.md)
 - [CAL12 · Bound rational root and bracket searches](Documentation/Numerics.md)
 - [CAL09 · Add calendar comparisons, trend and bounded CAGR](Documentation/Periods.md)
+- [CAL10 · Trace periodic cash flows, payback and IRR coverage](Documentation/Investment.md)
