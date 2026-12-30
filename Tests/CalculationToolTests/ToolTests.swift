@@ -254,3 +254,48 @@ private func expectFailure(_ stage: ToolFailure.Stage, _ code: String, _ body: (
     #expect(mean.display.inputs == ["sales@1/A/q0", "sales@1/B/q0", "sales@1/A/p0", "sales@1/B/p0"])
     expectFailure(.evaluation, "invalidDecimal") { _ = try evaluate(String(repeating: "1", count: 25)) }
 }
+
+@Test func totalsGrantIsBoundToBothRevisions() throws {
+    func key(_ version: String, _ column: String) -> InputReference {
+        .init(ref: version, column: column)
+    }
+    let refs = [key("sales@1","q"), key("sales@2","q"), key("sales@1","r"), key("sales@2","r")]
+    let bridge = RevenueBridge(oldUnits: refs[0], newUnits: refs[1],
+                               oldRevenue: refs[2], newRevenue: refs[3], currency: "EUR")
+    let request = ToolRequest.bridge(bridge)
+    let policy = ToolPolicy(tools: [.bridge], readable: Set(refs), maxCells: 128, maxOperations: 768)
+    let grant = try request.authorizeExactBridge(policy)
+    let plan = try bridge.requirements()
+    #expect(grant.plan.references == refs && plan.references == refs)
+    #expect(grant.plan.method == plan.method && grant.plan.maxOperations == plan.maxOperations)
+    let columns: [String: CalculationSnapshot.Column] = [
+        "q": .init(rows: [.init("A", decimal: "3")]),
+        "r": .init(unit: "EUR", rows: [.init("A", decimal: "100")])
+    ]
+    let snapshot = CalculationSnapshot(columns: ["sales@1": columns, "sales@2": columns])
+    let authorized = try grant.evaluate(snapshot)
+    let direct = try bridge.evaluateExact(snapshot)
+    let display = try request.authorize(policy).evaluate(snapshot).analysis
+    #expect(direct.operations == authorized.operations && display.operations == direct.operations)
+    #expect(direct.cells == 4 && authorized.cells == 4 && display.cells == 4)
+    #expect(authorized["price"]?.display.inputs == ["sales@1/A/q","sales@2/A/q","sales@1/A/r","sales@2/A/r"])
+    #expect(authorized["newRevenue"]?.fraction?.numerator == "100")
+    expectFailure(.evaluation, "inputDenied") {
+        _ = try grant.evaluate(.init(columns: ["sales@1": columns]))
+    }
+    for (limits, code) in [
+        (ToolPolicy(tools: [.bridge], readable: Set(refs.dropFirst())), "inputDenied"),
+        (ToolPolicy(tools: [.bridge], readable: Set(refs), maxOperations: 767), "workLimit"),
+        (ToolPolicy(tools: [.bridge], readable: Set(refs), maxCells: 127), "workLimit")
+    ] {
+        expectFailure(.authorization, code) { _ = try request.authorizeExactBridge(limits) }
+        expectFailure(.authorization, code) { _ = try request.authorize(limits) }
+    }
+    let ambiguous = """
+    {"version":1,"tool":"bridge","arguments":{
+    "oldUnits":{"ref":"sales@1","column":"q"},"newUnits":{"ref":"sales@2","column":"q"},
+    "oldPrice":{"ref":"sales@1","column":"p"},"newPrice":{"ref":"sales@2","column":"p"},
+    "oldRevenue":{"ref":"sales@1","column":"r"},"currency":"EUR"}}
+    """
+    expectFailure(.decode, "invalidRequest") { _ = try ToolRequest.decode(ambiguous.utf8) }
+}

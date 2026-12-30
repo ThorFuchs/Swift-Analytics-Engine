@@ -30,7 +30,7 @@
     "results": {"type": "array", "minItems": 19, "maxItems": 143, "items": {"$ref": "#/$defs/result"}}
   },
   "$defs": {
-    "method": {"const": "volume-mix-price.v1"},
+    "method": {"enum": ["volume-mix-price.v1", "volume-mix-price.totals.v1"]},
     "unit": {"type": "string", "pattern": "^(1|%|[A-Z]{3})$"},
     "key": {"type": "string", "minLength": 5, "maxLength": 146},
     "notes": {"type": "object", "maxProperties": 8, "additionalProperties": {"type": "string", "maxLength": 64}},

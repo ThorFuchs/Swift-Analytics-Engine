@@ -21,9 +21,14 @@ def run(config):
     return [json.loads(line) for line in subprocess.check_output(cmd, cwd=root).splitlines()]
 
 
-def check(report, q0, p0):
+def check(report, q0, p0, *, revenues=False):
     validator.validate(report)
-    q1, p1 = [30, 90], [9, 19]
+    if revenues:
+        assert report["plan"]["method"] == "volume-mix-price.totals.v1"
+        q1, p1 = [5, 9], [F(31, 5), F(60, 9)]
+    else:
+        assert report["plan"]["method"] == "volume-mix-price.v1"
+        q1, p1 = [30, 90], [9, 19]
     dot = lambda a, b: sum(x*y for x, y in zip(a, b))
     start, end = dot(q0, p0), dot(q1, p1)
     old, new = F(start, sum(q0)), F(end, sum(q1))
@@ -76,7 +81,15 @@ def check(report, q0, p0):
         assert metric["value"] == f"{sign}{abs(cents)//100}.{abs(cents)%100:02d}"
         assert metric["precision"] == ("exact" if cents == f * 100 else "rounded")
         rows = key[-1] if key.startswith(("product.", "unitChange.")) else "AB"
-        keys = [f"sales@1/{row}/{c}" for c in columns.split() for row in rows]
+        ordered = columns.split()
+        if revenues:
+            # Price inputs depend on both original columns in the corresponding period.
+            selected = set(ordered)
+            for period in "01":
+                if "p" + period in selected:
+                    selected.update(["q" + period, "r" + period])
+            ordered = [c for c in ("q0", "q1", "r0", "r1") if c in selected]
+        keys = [f"sales@1/{row}/{c}" for c in ordered for row in rows]
         assert metric["inputs"] == keys and metric["cells"] == len(keys), key
     assert volume + mix + price == delta
     if not start:
@@ -88,12 +101,22 @@ reports = run("debug")
 assert reports == run("release")
 cases = [([2, 1], [3, 4]), ([80, 20], [10, 20]), ([70, 20], [10, 20]),
          ([100, 20], [10, 20]), ([1, 1], [0, 0]), ([1, 1], [F(1, 8)] * 2)]
-for report, args in zip(reports, cases, strict=True):
+for report, args in zip(reports[:-2], cases, strict=True):
     check(report, *args)
+
+single, multi = reports[-2:]
+validator.validate(single)
+assert single["plan"]["method"] == "volume-mix-price.totals.v1"
+by_id = {r["display"]["id"]: r["fraction"] for r in single["results"]}
+assert by_id["oldAverage"] == {"numerator": "100", "denominator": "3"}
+assert by_id["oldRevenue"] == by_id["newRevenue"] == {"numerator": "100", "denominator": "1"}
+for key in ("volume", "mix", "price", "residual", "productResidual"):
+    assert by_id[key] == {"numerator": "0", "denominator": "1"}
+check(multi, [3, 7], [F(100, 3), F(50, 7)], revenues=True)
 
 for field, value in [("numerator", "-0"), ("numerator", "01"), ("denominator", "0"),
                      ("denominator", "-1"), ("numerator", "1"*1025), ("extra", "1")]:
     invalid = deepcopy(reports[0])
     invalid["results"][0]["fraction"][field] = value
     assert not validator.is_valid(invalid)
-print("PASS direct and authorized, debug and release, 6 baskets, all metrics, 6 schema controls")
+print("PASS direct and authorized, debug and release, 6 price baskets and 2 totals baskets, 6 schema controls")
