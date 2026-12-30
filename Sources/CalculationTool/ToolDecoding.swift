@@ -206,3 +206,30 @@ extension ToolRequest {
                                  threshold: threshold, scale: f.scale()))
     }
 }
+
+extension OperatingToolRequest {
+    /// Version 2 uses an isolated allowlist. No tool-v1 decoder accepts this frame.
+    public static func decode(_ bytes: some Collection<UInt8>) throws(ToolFailure) -> Self {
+        try ToolFailure.checking(.decode) {
+            let frame = try RequestField.parse(bytes, maxMembers: 8).fields(["version","tool","arguments"])
+            guard try frame.required("version").integer() == 2 else { throw CalculationError.unsupportedVersion }
+            guard let name = try OperatingTool(rawValue: frame.text("tool")) else {
+                throw ToolFailure(stage: .decode, code: "unknownTool")
+            }
+            let args = try frame.required("arguments").fields(["old","new","currency","scale","options"])
+            func period(_ key: String) throws -> OperatingPeriod {
+                let f = try args.required(key).fields(["revision","scope","start","days"])
+                return try OperatingPeriod(f.text("revision"), scope: f.text("scope"),
+                                           start: f.required("start").integer(), days: f.required("days").integer())
+            }
+            let method: OperatingMethod
+            switch name {
+            case .profit:
+                guard args["options"] == nil else { throw invalid }
+                method = .profit
+            }
+            return try Self(.init(method, old: period("old"), new: period("new"),
+                                  currency: args.text("currency"), scale: args.scale()))
+        }
+    }
+}

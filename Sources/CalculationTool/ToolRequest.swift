@@ -44,6 +44,17 @@ public struct ToolPolicy: Sendable {
     }
 }
 
+extension ToolPolicy {
+    func checkReads(_ plan: AnalysisPlan) throws(ToolFailure) {
+        guard plan.maxCells <= maxCells, plan.maxOperations <= maxOperations else {
+            throw ToolFailure(stage: .authorization, code: "workLimit")
+        }
+        guard plan.references.allSatisfy(readable.contains) else {
+            throw ToolFailure(stage: .authorization, code: "inputDenied")
+        }
+    }
+}
+
 public enum ToolRequest: Sendable {
     case comparison(BusinessComparison)
     case bridge(RevenueBridge)
@@ -86,12 +97,7 @@ public enum ToolRequest: Sendable {
     public func authorize(_ policy: ToolPolicy) throws(ToolFailure) -> PreparedTool {
         guard policy.tools.contains(name) else { throw ToolFailure(stage: .authorization, code: "toolDenied") }
         let plan = try requirements()
-        guard plan.maxCells <= policy.maxCells, plan.maxOperations <= policy.maxOperations else {
-            throw ToolFailure(stage: .authorization, code: "workLimit")
-        }
-        guard plan.references.allSatisfy(policy.readable.contains) else {
-            throw ToolFailure(stage: .authorization, code: "inputDenied")
-        }
+        try policy.checkReads(plan)
         let overrides: Set<InputReference>
         switch self {
         case .scenarios(let x): overrides = x.editable

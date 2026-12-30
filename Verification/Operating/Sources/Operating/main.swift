@@ -30,8 +30,6 @@ for (key, value) in ["oldRevenue":"140", "newRevenue":"188", "volume":"28", "mix
 }
 try output(original)
 
-let old = OperatingPeriod("shop@1", scope: "shop", start: 20250101, days: 90)
-let new = OperatingPeriod("shop@2", scope: "shop", start: 20250401, days: 90)
-let profit = OperatingStudy(.profit, old: old, new: new, currency: "EUR")
-let typedProfit = try profit.evaluate(data)
+let profitHost = Host(name:.profit, scope:"shop", columns:["units","revenue","variable"], scalars:["fixed"])
+let typedProfit = try profitHost.check(.profit, data)
 try output(typedProfit)
