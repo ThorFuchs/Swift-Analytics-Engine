@@ -8,6 +8,9 @@ let package = Package(
     targets: [
         .executableTarget(name: "Consumer", dependencies: [
             .product(name: "Calculation", package: "Swift-Calculation")
+        ]),
+        .testTarget(name: "ConsumerTests", dependencies: [
+            "Consumer", .product(name: "Calculation", package: "Swift-Calculation")
         ])
     ],
     swiftLanguageModes: [.v6]
