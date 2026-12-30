@@ -10,3 +10,5 @@ func printJSON(_ value: some Encodable) throws {
 let command = CommandLine.arguments.dropFirst().first ?? "all"
 if command == "probe" || command == "all" { try probe() }
 if command == "metrics" || command == "all" { try metrics() }
+if command == "expanded" || command == "all" { try expandedBridge() }
+if command == "bridge" || command == "all" { try bridge() }
