@@ -8,6 +8,7 @@ struct Host {
     let scope: String
     let columns, scalars: [String]
     var currentOnly: [String] = []
+    var currentColumns: [String] = []
     var edited: String? = nil
     var options: String = ""
 
@@ -26,7 +27,7 @@ struct Host {
     var reads: Set<InputReference> {
         var result = Set<InputReference>()
         for period in [old,new] {
-            for c in columns { result.insert(.init(ref:period.revision, column:c)) }
+            for c in columns + (period == new ? currentColumns : []) { result.insert(.init(ref:period.revision, column:c)) }
             for c in scalars + (period == new ? currentOnly : []) {
                 result.insert(.init(ref:period.revision, column:c, row:"total"))
             }

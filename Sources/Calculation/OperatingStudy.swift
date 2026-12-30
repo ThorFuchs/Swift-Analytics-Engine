@@ -27,6 +27,8 @@ public enum OperatingMethod: Sendable {
 
     case workingCapital(OperatingSource, purchases: Bool)
 
+    case cashFlow(OperatingSource)
+
     func specification() throws -> StudySpec {
         switch self {
         case .workingCapital(let source, let purchases):
@@ -37,6 +39,8 @@ public enum OperatingMethod: Sendable {
                                 "purchases":purchases ? "credit" : "unavailable",
                                 "order":"activity,days", "sign":"receivables + inventory - payables",
                                 "sales":"all revenue on credit for products", "cost":"variable equals COGS for products"])
+        case .cashFlow(let source):
+            return cashSpecification(source)
         case .profit:
             let roles = ["units","revenue","variable","fixed"]
             return StudySpec("profit", roles, roles, columns: ["units","revenue","variable"],
@@ -117,6 +121,7 @@ public struct OperatingStudy: Sendable {
         let book = try OperatingBook(requirements(), currency: currency, snapshot: snapshot)
         switch method {
         case .workingCapital(let source, let purchases): try book.capital(source, purchases)
+        case .cashFlow(let source): _ = try book.cash(source)
         case .profit: try book.profit()
         }
         return book.report

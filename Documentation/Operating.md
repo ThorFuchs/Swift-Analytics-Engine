@@ -91,3 +91,17 @@ This closing proxy can be sensitive to seasonality and cutoff dates.
 In the matched case capital moves 21 → 422/15 → 61 EUR. In the separate
 cycle case days fall from 15 to 12, yet activity adds 25 EUR and shorter
 days release just 5 EUR. Capital rises from 160 to 180 via 185.
+
+## Simplified operating cash and free cash
+
+Use `cashFlow` with `"options":{"source":"products"}` or `"source":"reported"`.
+In products mode reuse the profit calculation on current product columns
+and fixed cost. Build both net balances from the three closing components.
+Reported mode uses scalar `profit` for the current period and `capital`
+for both periods. In either mode profit includes depreciation. Add back
+`depreciation`, subtract paid operating `taxes`, subtract closing less opening
+capital and then deduct paid `capex`. These three amounts must be nonnegative.
+Only the prior close supplies opening capital. There is no input for a
+second cash movement. The two signed sums reconcile before display.
+Bounded by 58 cells and 256 operations. Interest, financing, acquisitions
+and other adjustments are excluded. This is a management proxy only.

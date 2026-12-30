@@ -60,3 +60,10 @@ fast["cogs"] = total("630")
 let cycle = try cycleHost.check(.workingCapital(.reported,purchases:true),
                                 .init(columns:["cycle@1":slow,"cycle@2":fast]))
 try output(cycle)
+
+let cashHost = Host(name:.cashFlow, scope:"shop", columns:[], scalars:balances,
+                    currentOnly:["fixed","depreciation","taxes","capex"],
+                    currentColumns:["units","revenue","variable"], options:#","options":{"source":"products"}"#)
+let paid = closing.merging(["depreciation":total("6"),"taxes":total("4"),"capex":total("12")]) { a,_ in a }
+let cash = try cashHost.check(.cashFlow(.products), shop(paid))
+try output(cash)

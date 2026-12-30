@@ -92,3 +92,29 @@ func value(_ r: OperatingReport, _ id: String) -> String? {
     let increased = try s.evaluate(periods(table("90"),b))
     #expect(value(increased,"payablesDays") == "-5/1" && value(increased,"cashEffect") == "5/1")
 }
+
+func cashTable(_ profit: String = "24", _ capital: String = "61", _ capex: String? = "12") -> OperatingTable {
+    ["profit":observed(profit),"capital":observed(capital),"depreciation":observed("6"),
+     "taxes":observed("4"),"capex":observed(capex)]
+}
+
+@Test func cashReversalOutlaysAndCapexIsolation() throws {
+    let s = study(.cashFlow(.reported))
+    func evaluate(_ a: String, _ b: String, _ cost: String?) throws -> OperatingReport {
+        try s.evaluate(periods(["capital":observed(a)],cashTable("24",b,cost)))
+    }
+    let base = try evaluate("21","61","12")
+    #expect(value(base,"operatingCash") == "-14/1" && value(base,"freeCash") == "-26/1")
+    let reversed = try evaluate("61","21","12")
+    #expect(value(reversed,"operatingCash") == "66/1" && value(reversed,"freeCash") == "54/1")
+    let flat = try evaluate("21","21","12")
+    #expect(value(flat,"operatingCash") == "26/1" && value(flat,"freeCash") == "14/1")
+    let fractional = try evaluate("21","61","0.125")
+    #expect(value(fractional,"freeCash") == "-113/8")
+    #expect(fractional["operatingCash"]?.display.inputs == base["operatingCash"]?.display.inputs)
+    #expect(!base.affected(by:"trial@2/total/capex").contains("operatingCash"))
+    let noSpend = try evaluate("21","61","0")
+    #expect(value(noSpend,"freeCash") == "-14/1")
+    #expect(throws: AnalysisError.domain) { try evaluate("21","61","-1") }
+    #expect(throws: CalculationError.missingValue) { try evaluate("21","61",nil) }
+}
