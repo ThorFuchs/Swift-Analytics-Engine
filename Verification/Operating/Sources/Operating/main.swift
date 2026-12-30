@@ -33,3 +33,30 @@ try output(original)
 let profitHost = Host(name:.profit, scope:"shop", columns:["units","revenue","variable"], scalars:["fixed"])
 let typedProfit = try profitHost.check(.profit, data)
 try output(typedProfit)
+
+func funding(_ purchases: String, _ r: String, _ i: String, _ p: String) -> Table {
+    ["purchases":total(purchases), "receivables":total(r), "inventory":total(i), "payables":total(p)]
+}
+let opening = prior.merging(funding("84","14","21","14")) { a,_ in a }
+let closing = current.merging(funding("154","47","35","21")) { a,_ in a }
+func shop(_ current: Table) -> CalculationSnapshot {
+    .init(columns:["shop@1":opening,"shop@2":current])
+}
+let balances = ["receivables","inventory","payables"]
+let capitalHost = Host(name:.workingCapital, scope:"shop", columns:["revenue","variable"],
+                       scalars:balances + ["purchases"],
+                       options:#","options":{"source":"products","purchases":"credit"}"#)
+let capital = try capitalHost.check(.workingCapital(.products,purchases:true), shop(closing))
+try output(capital)
+
+let cycleHost = Host(name:.workingCapital, scope:"cycle", columns:[],
+                     scalars:balances + ["creditSales","cogs","purchases"],
+                     options:#","options":{"source":"reported","purchases":"credit"}"#)
+var slow = funding("360","100","120","60"), fast = funding("450","144","126","90")
+slow["creditSales"] = total("900")
+slow["cogs"] = total("540")
+fast["creditSales"] = total("1080")
+fast["cogs"] = total("630")
+let cycle = try cycleHost.check(.workingCapital(.reported,purchases:true),
+                                .init(columns:["cycle@1":slow,"cycle@2":fast]))
+try output(cycle)

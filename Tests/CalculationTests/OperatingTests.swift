@@ -57,3 +57,38 @@ func value(_ r: OperatingReport, _ id: String) -> String? {
         #expect(throws: AnalysisError.self) { try study(.profit,firstQuarter,invalid).requirements() }
     }
 }
+
+@Test func balancesSurviveUnavailableTurnover() throws {
+    var a = ["creditSales":observed("0"),"cogs":observed("60"),"receivables":observed("1"),
+             "inventory":observed("2"),"payables":observed("8")]
+    let s = study(.workingCapital(.reported,purchases:false))
+    let r = try s.evaluate(periods(a,a))
+    #expect(value(r,"oldCapital") == "-5/1" && value(r,"capitalDelta") == "0/1")
+    #expect(r["newDSO"]?.display.undefined == .zeroBase)
+    #expect(r["newDPO"]?.display.undefined == .insufficientHistory)
+    #expect(r["capitalStage"]?.fraction == nil && value(r,"cashEffect") == "0/1")
+    #expect(throws: CalculationError.inputDenied) {
+        try study(.workingCapital(.reported,purchases:true)).evaluate(periods(a,a))
+    }
+    a["inventory"] = observed("-2")
+    #expect(throws: AnalysisError.domain) { try s.evaluate(periods(a,a)) }
+    a["inventory"] = observed("2","USD")
+    #expect(throws: CalculationError.unitMismatch) { try s.evaluate(periods(a,a)) }
+}
+
+@Test func capitalNormalizesDailyActivity() throws {
+    func table(_ flow: String) -> OperatingTable {
+        ["creditSales":observed(flow),"purchases":observed(flow),"cogs":observed(flow),
+         "receivables":observed("30"),"inventory":observed("20"),"payables":observed("10")]
+    }
+    let short = OperatingPeriod("trial@2",scope:"trial",start:20250401,days:30)
+    let s = study(.workingCapital(.reported,purchases:true),firstQuarter,short)
+    let r = try s.evaluate(periods(table("90"),table("30")))
+    #expect(r.cells == 12 && r.cells == r.plan.analysis.maxCells)
+    #expect(value(r,"activity") == "0/1" && value(r,"daysEffect") == "0/1")
+    #expect(value(r,"newCycle") == "40/1")
+    var b = table("30")
+    b["payables"] = observed("15")
+    let increased = try s.evaluate(periods(table("90"),b))
+    #expect(value(increased,"payablesDays") == "-5/1" && value(increased,"cashEffect") == "5/1")
+}

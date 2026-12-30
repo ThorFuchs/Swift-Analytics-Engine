@@ -2,6 +2,7 @@ import Calculation
 
 /// A separate allowlist keeps exhaustive switches and all existing v1 grants unchanged.
 public enum OperatingTool: String, Sendable, CaseIterable {
+    case workingCapital
     case profit
 }
 
