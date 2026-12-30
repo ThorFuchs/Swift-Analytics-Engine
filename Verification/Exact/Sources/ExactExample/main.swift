@@ -42,3 +42,15 @@ for (q0, p0) in [(["2","1"], ["3","4"]), (["80","20"], ["10","20"]),
     ]])
     try check(bridge, request, policy, snapshot)
 }
+
+let totals = RevenueBridge(oldUnits: ref("q0"), newUnits: ref("q1"),
+                           oldRevenue: ref("r0"), newRevenue: ref("r1"), currency: "EUR")
+let totalsPolicy = ToolPolicy(tools: [.bridge], readable: [ref("q0"), ref("q1"), ref("r0"), ref("r1")],
+                              maxCells: 128, maxOperations: 768)
+for (q0, q1, r0, r1) in [(["3"], ["3"], ["100"], ["100"]),
+                         (["3","7"], ["5","9"], ["100","50"], ["31","60"])] {
+    let snapshot = CalculationSnapshot(columns: ["sales@1": [
+        "q0": column(q0), "q1": column(q1), "r0": column(r0, "EUR"), "r1": column(r1, "EUR")
+    ]])
+    try check(totals, .bridge(totals), totalsPolicy, snapshot)
+}

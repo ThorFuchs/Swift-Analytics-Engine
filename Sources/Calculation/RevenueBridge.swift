@@ -1,25 +1,51 @@
 /// Old and new measures must describe the same ordered set of products.
 public struct RevenueBridge: Sendable {
+    private enum Basis { case prices, revenues }
+    private let basis: Basis
     let columns: [InputReference]
     let currency: String
     let scale: Int
 
     public init(oldUnits: InputReference, newUnits: InputReference, oldPrice: InputReference,
                 newPrice: InputReference, currency: String, scale: Int = 2) {
+        basis = .prices
         columns = [oldUnits, newUnits, oldPrice, newPrice]
         self.currency = currency
         self.scale = scale
     }
 
+    /// Each period pairs two columns in one revision. Row IDs identify matched products.
+    public init(oldUnits: InputReference, newUnits: InputReference, oldRevenue: InputReference,
+                newRevenue: InputReference, currency: String, scale: Int = 2) {
+        basis = .revenues
+        columns = [oldUnits, newUnits, oldRevenue, newRevenue]
+        self.currency = currency
+        self.scale = scale
+    }
+
     public func requirements() throws -> AnalysisPlan {
-        guard columns.allSatisfy({ $0.row == nil && $0.ref == columns[0].ref }),
+        guard columns.allSatisfy({ $0.row == nil }),
               currency.utf8.prefix(4).count == 3, currency.utf8.allSatisfy({ (65...90).contains($0) })
         else { throw AnalysisError.incompatibleBasis }
-        return try AnalysisPlan("volume-mix-price.v1", columns,
+        let method: String
+        var assumptions = ["order": "volume,mix,price", "currency": currency,
+                           "quantity": "comparable units", "products": "matched only"]
+        switch basis {
+        case .prices:
+            guard columns.allSatisfy({ $0.ref == columns[0].ref }) else { throw AnalysisError.incompatibleBasis }
+            method = "volume-mix-price.v1"
+        case .revenues:
+            guard columns.allSatisfy({ CalculationRequest.validIdentifier($0.ref) &&
+                                       CalculationRequest.validIdentifier($0.column) }),
+                  columns[0].ref == columns[2].ref, columns[1].ref == columns[3].ref,
+                  Set(columns).count == 4 else { throw AnalysisError.incompatibleBasis }
+            method = "volume-mix-price.totals.v1"
+            assumptions["price"] = "revenue / positive quantity by item and period"
+            assumptions["revenue"] = "nonnegative, no returns"
+        }
+        return try AnalysisPlan(method, columns,
                                 ["sum", "weightedMean", "multiply", "subtract", "divide", "reconcile"],
-                                ["order": "volume,mix,price", "currency": currency,
-                                 "quantity": "comparable units", "products": "matched only"],
-                                cells: 128, work: 768, scale: scale)
+                                assumptions, cells: 128, work: 768, scale: scale)
     }
 
     public func evaluate(_ snapshot: CalculationSnapshot) throws -> AnalysisReport {
@@ -39,11 +65,23 @@ public struct RevenueBridge: Sendable {
         guard ids.count <= 32 else { throw AnalysisError.workLimit }
         let q0 = try run.read(snapshot, columns[0], unit: "1", rows: ids)
         let q1 = try run.read(snapshot, columns[1], unit: "1", rows: ids)
-        let p0 = try run.read(snapshot, columns[2], unit: currency, rows: ids)
-        let p1 = try run.read(snapshot, columns[3], unit: currency, rows: ids)
+        let oldMoney = try run.read(snapshot, columns[2], unit: currency, rows: ids)
+        let newMoney = try run.read(snapshot, columns[3], unit: currency, rows: ids)
         let n0 = try run.sum(q0), n1 = try run.sum(q1)
         guard !n0.number.isZero, !n1.number.isZero, !(q0 + q1).contains(where: { $0.number.isNegative })
         else { throw CalculationError.invalidWeights }
+
+        let p0, p1: [Amount]
+        switch basis {
+        case .prices:
+            (p0, p1) = (oldMoney, newMoney)
+        case .revenues:
+            // There is no observed unit price at zero quantity, even for zero revenue.
+            guard !(q0 + q1).contains(where: { $0.number.isZero }) else { throw CalculationError.invalidWeights }
+            guard !(oldMoney + newMoney).contains(where: { $0.number.isNegative }) else { throw AnalysisError.domain }
+            p0 = try zip(oldMoney, q0).map { try $0 / $1 }
+            p1 = try zip(newMoney, q1).map { try $0 / $1 }
+        }
 
         func products(_ a: [Amount], _ b: [Amount]) throws -> [Amount] {
             try zip(a, b).map { try $0 * $1 }

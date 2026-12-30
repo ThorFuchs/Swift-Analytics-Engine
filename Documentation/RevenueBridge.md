@@ -45,3 +45,55 @@ swift run --package-path Verification/Analysis Example bridge
 ```
 
 Use the [exact report](ExactBridge.md) to retain reduced fractions alongside display values.
+
+## Quantity and revenue columns
+
+Use the typed totals initializer when a snapshot already contains matched
+per-product revenues. Each period is an explicit pair of quantity and
+revenue columns. The pairs can use separate revisions or four distinct
+columns in one revision.
+
+```swift
+func column(_ period: String, _ key: String) -> InputReference {
+    .init(ref: period, column: key)
+}
+let bridge = RevenueBridge(
+    oldUnits: column("sales@1", "q"), newUnits: column("sales@2", "q"),
+    oldRevenue: column("sales@1", "r"), newRevenue: column("sales@2", "r"),
+    currency: "EUR"
+)
+let plan = try bridge.requirements()
+let grant = try ToolRequest.bridge(bridge).authorizeExactBridge(policy)
+let result = try grant.evaluate(snapshot)
+```
+
+The host verifies comparability and grants all four columns. The plan
+lists old quantity, new quantity, old revenue and new revenue in that
+order. Use either the price initializer or the revenue initializer.
+The closed tool-v1 JSON input supports prices only. A typed tool call
+uses the same plan and work checks as direct evaluation. Both display
+and exact paths retain the method `volume-mix-price.totals.v1`.
+
+* Quantities use unit `1`. Every row needs a strictly positive quantity
+  in both periods. Zero quantity with either zero or nonzero revenue
+  and negative quantities yield `invalidWeights`. A missing unit price
+  would make the cross-period comparison ambiguous.
+* Revenue uses the declared currency. Zero revenue at positive quantity
+  is valid. Negative revenue yields `domain`. Returns, entrants, exits,
+  mixed currencies, duplicate rows and differing row order are unsupported.
+  A missing period yields `inputDenied`, a null cell `missingValue`.
+  The host supplies complete ordered populations and owns aggregation.
+* Each implied price is revenue divided by quantity, in the same exact
+  ledger as the decomposition. This costs two additional divisions per
+  product within the existing 32-product, 128-read and 768-operation limits.
+  The original quantity and revenue cells remain dependencies even where
+  a factor cancels. No synthetic price coordinates are introduced.
+  Scalar and output limits still apply to every calculation.
+
+The final two reports in the [external example](../Verification/Exact/Sources/ExactExample/main.swift)
+use totals. Three units at 100 EUR yield 100/3 EUR per unit and recover
+100 EUR exactly in both periods. Every effect is zero. In the two-product
+case quantities change from [3, 7] to [5, 9] and revenue from [100, 50]
+to [31, 60] EUR. The effects 60, 440/21 and −2939/21 EUR sum to −59 EUR
+before display. Run the independent [fraction checks](ExactBridge.md#reproduce)
+to verify both client paths.
