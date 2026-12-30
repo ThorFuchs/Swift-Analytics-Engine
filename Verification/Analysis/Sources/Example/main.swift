@@ -1,0 +1,12 @@
+import Calculation
+import Foundation
+
+func printJSON(_ value: some Encodable) throws {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    print(String(decoding: try encoder.encode(value), as: UTF8.self))
+}
+
+let command = CommandLine.arguments.dropFirst().first ?? "all"
+if command == "probe" || command == "all" { try probe() }
+if command == "metrics" || command == "all" { try metrics() }
