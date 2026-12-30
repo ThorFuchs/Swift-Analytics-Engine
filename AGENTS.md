@@ -1,4 +1,4 @@
-# Working on Swift Calculation
+# Working on Swift Analytics Engine
 
 - Read README.md, Documentation/AgentDeveloperKit.md, the assigned issue and its acceptance cases. Inspect the worktree and active PRs before editing.
 - Keep the library pure, Sendable and independent of file I/O, network, UI and any model or transport. Use public synthetic examples only. Keep the reference oracle independent from runtime code.

@@ -4,9 +4,9 @@ import PackageDescription
 let package = Package(
     name: "AnalysisExamples",
     platforms: [.macOS(.v15), .iOS(.v18)],
-    dependencies: [.package(name: "Swift-Calculation", path: "../..")],
+    dependencies: [.package(name: "Swift-Analytics-Engine", path: "../..")],
     targets: [.executableTarget(name: "Example", dependencies: [
-        .product(name: "Calculation", package: "Swift-Calculation")
+        .product(name: "Calculation", package: "Swift-Analytics-Engine")
     ])],
     swiftLanguageModes: [.v6]
 )

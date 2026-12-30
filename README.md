@@ -1,4 +1,6 @@
-# Swift Calculation
+# Swift Analytics Engine
+
+See the [SwiftPM migration guide](Documentation/PackageIdentity.md) for the package URL and both product labels.
 
 `Calculation` evaluates bounded v1 requests with exact decimal arithmetic.
 It supports scalar arithmetic, sums, means, weighted means, percentage-point
