@@ -73,3 +73,44 @@ limit = "-1" + "0" * 31 + "." + "0" * 95 + "1"
 assert results.is_valid({**outputs[5], "value": limit})
 assert not results.is_valid({**outputs[5], "value": limit + "0"})
 print("PASS 33 Swift cases, 2 lineage checks, 38 request/result schema checks including 5 wire controls")
+
+# The garden report is client metadata around unchanged v1 result envelopes.
+def garden(config):
+    output = subprocess.check_output(
+        ["swift", "run", "--package-path", "Verification/Consumer", "-c", config,
+         "Consumer", "--pairs"], cwd=root, text=True,
+    )
+    return json.loads(output)
+
+
+report = garden("debug")
+assert report == garden("release")
+entries = report["entries"]
+assert len(entries) == 8
+for entry in entries:
+    result = entry["result"]
+    results.validate(result)
+    crop, method = entry["id"].split(".")
+    assert method == entry["method"] and method in ("deltaPP", "relativePercent")
+    relative = method == "relativePercent"
+    current, baseline = f"trial@2/{crop}/treatedBP", f"trial@1/{crop}/controlBP"
+    reads = entry["plannedReads"]
+    assert [r["coordinate"] for r in reads] == [current, baseline] + ([baseline] if relative else [])
+    assert all(r["unit"] == "bp" and isinstance(r["decimal"], str) for r in reads)
+    if relative:
+        assert reads[1] == reads[2]
+    if crop == "basil":
+        assert [r["decimal"] for r in reads[:2]] == ["7000", "4500"]
+    assert entry["plannedOperationCount"] == len(entry["plannedOperations"]) == (3 if relative else 1)
+    assert entry["displayUnit"] == ("%" if relative else "pp")
+    assert entry["scaleFactor"] == ("100" if relative else "0.01")
+    assert entry["rounding"] == ("halfEven" if relative else "none")
+    assert entry.get("scale") == (2 if relative else None)
+    if result["ok"]:
+        assert result["inputs"] == [current, baseline]
+        assert result["operations"] == entry["plannedOperations"]
+    else:
+        assert entry["id"] == "dill.relativePercent" and result["error"] == "divisionByZero"
+assert report["affectedByCell"]["trial@1/mint/controlBP"] == ["mint.deltaPP", "mint.relativePercent"]
+assert report["affectedByRow"]["trial@2/dill"] == ["dill.deltaPP"]
+print("PASS 8 paired result envelopes and client metadata, identical in debug and release")

@@ -77,6 +77,9 @@ swift run --package-path Verification/Consumer Consumer
 node Verification/compare.mjs
 ```
 
+Run the [paired nursery example](Verification/Consumer/README.md) to trace
+percentage-point differences and relative changes back to individual cells.
+
 See the [contract and corpus checks](Documentation/AgentDeveloperKit.md),
 [request schema](Schema/calc-v1.schema.json) and
 [arithmetic probe](Documentation/ScalarBackend.md). This is an unversioned

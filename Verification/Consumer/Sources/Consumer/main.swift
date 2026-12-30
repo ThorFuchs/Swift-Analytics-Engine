@@ -4,11 +4,13 @@ import Foundation
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
 
-func emit(_ result: CalculationResult) throws {
+func emit(_ result: some Encodable) throws {
     print(String(decoding: try encoder.encode(result), as: UTF8.self))
 }
 
-if CommandLine.arguments.contains("--fixtures") {
+if CommandLine.arguments.contains("--pairs") {
+    try emit(PairReport.garden())
+} else if CommandLine.arguments.contains("--fixtures") {
     // Only the verification executable loads fixture data. The library sees
     // immutable columns and never receives a path or a data provider.
     struct Table: Decodable {
