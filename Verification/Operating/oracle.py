@@ -88,3 +88,14 @@ assert basket_effects == [28,32,-12,18,-12]
 assert sum(basket_effects) == basket["newTotal"]-basket["oldTotal"] == basket["populationDelta"] == 54
 assert basket["residual"] == basket["populationResidual"] == 0
 assert [basket["membership."+k] for k in "ABCD"] == [-16,64,-12,18]
+
+rates = metrics(reports[7])
+old = F(8+18,10+90)*100
+new = F(63+1,90+10)*100
+stage = F(90*8,10) + F(10*18,90)
+assert [rates[k] for k in ["oldRate","newMixOldRates","newRate"]] == [old,stage,new] == [26,74,64]
+assert [rates[k] for k in ["mix","within","rateDelta"]] == [stage-old,new-stage,new-old] == [48,-10,38]
+assert rates["mixResidual"] == rates["withinResidual"] == rates["rateResidual"] == 0
+for group, expected in [("A",[10,90,80,70,-10,64,-9]), ("B",[90,10,20,10,-10,-16,-1])]:
+    assert [rates[k+"."+group] for k in ("oldShare","newShare","oldRate","newRate","change","mix","within")] == expected
+assert reports[7]["status"]["direction"] == "reversal"

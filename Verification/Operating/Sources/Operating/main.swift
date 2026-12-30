@@ -92,3 +92,12 @@ func assortmentCase(_ incoming: String) throws -> OperatingReport {
 }
 let rangeReport = try assortmentCase("D")
 try output(rangeReport)
+
+let visits = Host(name:.rateMix, scope:"visits", columns:["successes","eligible"], scalars:[],
+                  options:#","options":{"oldMeaning":"conversion","newMeaning":"conversion"}"#)
+let groups = CalculationSnapshot(columns:[
+    "visits@1":["successes":pair("8","18","1"),"eligible":pair("10","90","1")],
+    "visits@2":["successes":pair("63","1","1"),"eligible":pair("90","10","1")]
+])
+let rates = try visits.check(.rateMix(oldMeaning:"conversion",newMeaning:"conversion"),groups)
+try output(rates)

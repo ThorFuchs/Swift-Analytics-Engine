@@ -244,6 +244,9 @@ extension OperatingToolRequest {
                 guard try f.text("coverage") == "complete" else { throw invalid }
                 method = try .assortment(oldIDs:f.required("oldIDs").items().map { try $0.string() },
                                          newIDs:f.required("newIDs").items().map { try $0.string() }, complete:true)
+            case .rateMix:
+                let f = try args.required("options").fields(["oldMeaning","newMeaning"])
+                method = try .rateMix(oldMeaning:f.text("oldMeaning"), newMeaning:f.text("newMeaning"))
             case .profit:
                 guard args["options"] == nil else { throw invalid }
                 method = .profit
