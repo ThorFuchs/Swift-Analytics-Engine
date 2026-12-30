@@ -18,3 +18,4 @@ if command == "numeric-probe" || command == "all" { try numericProbe() }
 if command == "roots" || command == "all" { try roots() }
 if command == "periods" || command == "all" { try periods() }
 if command == "investment" || command == "all" { try investment() }
+if command == "statistics" || command == "all" { try statistics() }

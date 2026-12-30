@@ -39,7 +39,7 @@ public enum AnalysisError: String, Error, Sendable {
 }
 
 public enum UndefinedMetric: String, Sendable, Encodable {
-    case zeroBase, negativeBase, unreachable, infinitelyMany, insufficientHistory, invalidEndpoints
+    case zeroBase, negativeBase, unreachable, infinitelyMany, insufficientHistory, invalidEndpoints, insufficientSample, zeroVariance
 }
 
 public struct Metric: Sendable, Encodable {
