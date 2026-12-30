@@ -143,3 +143,22 @@ Comparable sales change by 28 + 32 − 12. Complete revenue moves from 152 to
 206, a change of 54 including entry and exit. With no overlap, comparable
 effects and residual are unavailable (`noOverlap`). The population still
 reconciles from observed entries and exits alone.
+
+## Weighted conversion
+
+Use `rateMix` with `"options":{"oldMeaning":"conversion","newMeaning":"conversion"}`.
+Both definitions must agree. Supply one to sixteen aligned groups in both
+periods with integral successes and eligible counts (unit 1). The common
+currency field is unused for these counts. Missing groups, zero denominators
+and out-of-range counts fail. Each percentage is 100 times a ratio. The
+pooled rate uses total successes over total eligible. For each group, mix
+is the change in its eligible share times its old rate. Within is the new
+share times its rate change. Each share here is a fraction of one.
+The intermediate rate uses new shares at old rates. Each step and the
+total change reconcile in percentage points.
+
+The visits example moves from 26% through 74% to 64%. Both groups lose
+10 pp. The shift in composition adds 48 pp. Reversal requires a strict
+change in every group opposite the pooled change, using exact signs.
+Ties and mixed changes have separate status values. These calculations
+describe observed changes without establishing causality or significance.

@@ -6,6 +6,7 @@ public enum OperatingTool: String, Sendable, CaseIterable {
     case cashFlow
     case collectionTarget
     case assortment
+    case rateMix
     case profit
 }
 

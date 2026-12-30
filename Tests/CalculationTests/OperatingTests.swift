@@ -207,3 +207,53 @@ private func targetStudy(_ profit: String, _ sales: String, _ lower: Int, _ uppe
         try study(.assortment(oldIDs:ids + ["X"],newIDs:ids,complete:true)).requirements()
     }
 }
+
+private let conversion = OperatingMethod.rateMix(oldMeaning:"conversion",newMeaning:"conversion")
+private func counts(_ successes: [String?], _ eligible: [String?]) -> OperatingTable {
+    ["successes":column(successes),"eligible":column(eligible)]
+}
+
+@Test func weightedRatesClassifyBeforeDisplay() throws {
+    let a = counts(["8","18"],["10","90"]), b = counts(["63","1"],["90","10"])
+    let s = study(conversion)
+    let r = try s.evaluate(periods(a,b))
+    #expect(r.status["direction"] == "reversal" && value(r,"rateDelta") == "38/1")
+    let changed = try s.evaluate(periods(a,counts(["63","3"],["90","10"])))
+    #expect(changed.status["direction"] == "mixed")
+    #expect(changed.affected(by:"trial@2/r1/successes").contains("within.r1"))
+    #expect(!changed.affected(by:"trial@2/r1/successes").contains("within.r0"))
+    for id in ["mix","newMixOldRates","within.r0","newRate.r0"] {
+        #expect(value(changed,id) == value(r,id))
+    }
+    let flat = try s.evaluate(periods(a,counts(["72","2"],["90","10"])))
+    #expect(flat.status["direction"] == "allGroupsTied" && value(flat,"within") == "0/1")
+    let tiny = try s.evaluate(periods(counts(["0"],["100000"]),counts(["1"],["100000"])))
+    #expect(value(tiny,"rateDelta") == "1/1000" && tiny["oldRate"]?.display.value == tiny["newRate"]?.display.value)
+    #expect(value(tiny,"mix") == "0/1" && tiny.status["direction"] == "aligned")
+}
+
+@Test func rateInputsAreCountsFromOnePopulation() throws {
+    let a = counts(["2","1"],["2","3"]), s = study(conversion)
+    for invalid in [counts(["0","0"],["0","1"]), counts(["1.1","1"],["2","2"]),
+                    counts(["1","2"],["1","1"]), counts(["-1","1"],["2","2"])] {
+        #expect(throws: AnalysisError.domain) { try s.evaluate(periods(a,invalid)) }
+    }
+    for ids in [["r1","r0"],["r0","r0"],["r0","r2"]] {
+        var b = a
+        b["eligible"] = column(["2","3"],ids:ids)
+        #expect(throws: CalculationError.self) { try s.evaluate(periods(a,b)) }
+    }
+    #expect(throws: AnalysisError.incompatibleBasis) {
+        try study(.rateMix(oldMeaning:"visits",newMeaning:"persons")).requirements()
+    }
+    #expect(throws: CalculationError.alignment) { try s.evaluate(periods(a,counts(["1"],["1"]))) }
+    for size in [16,17] {
+        let v = Array(repeating:"1",count:size), t = counts(v,v)
+        if size == 16 {
+            let r = try s.evaluate(periods(t,t))
+            #expect(r.cells == 64 && value(r,"rateResidual") == "0/1")
+        } else {
+            #expect(throws: AnalysisError.workLimit) { try s.evaluate(periods(t,t)) }
+        }
+    }
+}
