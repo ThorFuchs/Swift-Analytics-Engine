@@ -14,3 +14,5 @@ if command == "expanded" || command == "all" { try expandedBridge() }
 if command == "bridge" || command == "all" { try bridge() }
 if command == "scenarios" || command == "all" { try scenarios() }
 if command == "targets" || command == "all" { try targets() }
+if command == "numeric-probe" || command == "all" { try numericProbe() }
+if command == "roots" || command == "all" { try roots() }
