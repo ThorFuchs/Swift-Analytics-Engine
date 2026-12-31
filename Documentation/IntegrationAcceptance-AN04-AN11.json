@@ -1,0 +1,87 @@
+{
+  "case": {
+    "cashAtBoundary": [
+      "1/9",
+      "-89/45"
+    ],
+    "freeCash": -26,
+    "lastDay": 10,
+    "ok": true,
+    "operatingCash": -14,
+    "profit": [
+      36,
+      24
+    ],
+    "reports": 18,
+    "revenue": [
+      140,
+      188
+    ],
+    "revision": "a34d3586e313594f65a14bdb4c5a4136351655f0",
+    "tools": [
+      "assortment",
+      "cashFlow",
+      "collectionTarget",
+      "profit",
+      "rateMix",
+      "workingCapital"
+    ]
+  },
+  "checks": {
+    "additionalTrees": 562,
+    "configurations": [
+      "debug",
+      "release"
+    ],
+    "corpus": 33,
+    "exactBaskets": 8,
+    "lineage": 2,
+    "matchingOutputStreams": [
+      "operating",
+      "analysis",
+      "consumer",
+      "pairs",
+      "tool",
+      "exact"
+    ],
+    "negativeBridgeSchemaControls": 6,
+    "negativeToolControls": 10,
+    "pairedEnvelopes": 8,
+    "requestAndResultSchema": 38,
+    "toolRequests": 13
+  },
+  "external": {
+    "metrics": 434,
+    "ok": true,
+    "records": 18,
+    "remotePins": 1,
+    "revision": "a34d3586e313594f65a14bdb4c5a4136351655f0",
+    "roundedDisplays": 76,
+    "transitiveDependencies": 0
+  },
+  "jsonschema": "4.25.1",
+  "node": "26.14.0",
+  "platform": "macOS 27.3 arm64",
+  "python": "3.15.3",
+  "sha256": {
+    "analysis": "ec30c6f62b65185de99960f51d9162f295208925b586df7dd1dda7aee7c70b3f",
+    "consumer": "4e56fb4359bb52b30b32544baebf6d155cfe8b8c9d7f3f3a4b13d796faf115cd",
+    "exact": "f9079a0b2e532dbcbd6f355c5a4c4018d8fc2ffdfa78ad1bf53d887f9faa542b",
+    "operating": "c9691e5daffc186ecdf11501d2825be5316b83bd8c5fd3941402f591bdada9cf",
+    "pairs": "80a92ccd15c774c9431bde08dedb0267cbe18c776826b95d745c72f576dc213e",
+    "tool": "04832f18782ca69fc714fa4dc918994756bdc31f79d7226e71894e430daed62e"
+  },
+  "swift": "Apple Swift 6.4.2 (Swift 6 mode)",
+  "testsPerConfiguration": {
+    "engine": 78,
+    "existingConsumer": 4,
+    "standaloneAcceptance": 8
+  },
+  "toolsVersion": "6.2",
+  "unrun": [
+    "native Linux",
+    "iOS",
+    "Swift 6.2 compiler",
+    "hosted CI jobs did not start"
+  ]
+}

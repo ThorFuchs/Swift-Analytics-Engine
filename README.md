@@ -2,8 +2,11 @@
 
 See the [SwiftPM migration guide](Documentation/PackageIdentity.md) for the package URL and both product labels.
 
-The [AN01–AN03 integration acceptance record](Documentation/IntegrationAcceptance-AN01-AN03.md)
-identifies the accepted revision `c88330c4`, the verified results and the remaining platform checks.
+The [AN04–AN11 integration acceptance record](Documentation/IntegrationAcceptance-AN04-AN11.md)
+pins the six operating analyses and their tool access to `a34d3586`. It includes
+the external SwiftPM results, reproduction steps and remaining platform checks.
+The [AN01–AN03 record](Documentation/IntegrationAcceptance-AN01-AN03.md)
+covers package identity and exact revenue bridges at `c88330c4`.
 
 `Calculation` evaluates bounded v1 requests with exact decimal arithmetic.
 It supports scalar arithmetic, sums, means, weighted means, percentage-point
