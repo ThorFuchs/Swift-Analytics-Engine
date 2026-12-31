@@ -42,3 +42,29 @@ Run from the repository root.
 ```sh
 swift run --package-path Verification/Analysis Example metrics
 ```
+
+## Final level and annual growth
+
+The [consumer regression](../Verification/Consumer/Tests/ConsumerTests/LevelAndGrowthTests.swift)
+uses the same final observations for two questions.
+
+| Counter | 2024 (items) | 2025 (items) | Change (items) | Annual growth |
+| --- | ---: | ---: | ---: | ---: |
+| A | 40 | 45 | +5 | 12.5% |
+| B | 20 | 28 | +8 | 40% |
+
+With just 2025, `BusinessComparison` on a benchmark basis gives `absolute`
+of 17 items for A minus B. With both years, each [PeriodSeries](Periods.md)
+returns `annualChange.y2025year1` and `yearOverYear.y2025year1` under its
+own column plan. B grew faster because 8/20 exceeds 5/40.
+
+A one-year plan fails with `invalidPlan`. If A lacks the requested 2024
+row, its two-year evaluation fails with `alignment`. The final difference
+and B's growth remain available. Comparing different years as one level
+also fails with `alignment`. If B counts boxes, subtracting boxes from
+items fails with `unitMismatch`. Each series still supports annual growth
+when evaluated in its own unit.
+
+```sh
+swift test --package-path Verification/Consumer --filter LevelAndGrowthTests
+```
